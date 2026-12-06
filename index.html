@@ -64,9 +64,12 @@
   /* ---------- Prompter ---------- */
   #prompter{position:fixed;inset:0;background:#000;display:flex;flex-direction:column}
   #stage{
-    flex:1;overflow:hidden;position:relative;
+    flex:1;overflow-y:auto;overflow-x:hidden;position:relative;
     padding:0 6vw;
+    -webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;
+    scrollbar-width:none;
   }
+  #stage::-webkit-scrollbar{display:none}
   /* reading line marker */
   #stage::before{
     content:"";position:absolute;left:0;right:0;top:35%;height:0;
@@ -103,6 +106,11 @@
   #status .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#55617a;margin-right:6px;vertical-align:middle}
   #status.live .dot{background:var(--accent);box-shadow:0 0 10px var(--accent);animation:pulse 1.3s infinite}
   @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .hint{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);
+    background:#121826e6;border:1px solid #1f2a3d;color:#cfd8e6;padding:10px 14px;
+    border-radius:12px;font-size:13.5px;max-width:86%;text-align:center;line-height:1.4;
+    z-index:5;transition:opacity .4s;box-shadow:0 8px 30px #0008;pointer-events:none}
+  .hint.hide{opacity:0}
 </style>
 </head>
 <body>
@@ -188,6 +196,7 @@
   let wordSpans=[], wordNorm=[];
   let rec=null, listening=false, wantListen=false;
   let autoTimer=null;
+  let followPaused=0;            // pana la acest timestamp urmarirea automata e oprita (derulezi cu degetul)
   let wakeLock=null;
 
   // ---------- Persistence ----------
@@ -264,7 +273,8 @@
 
   // ---------- Scroll current word to reading line ----------
   let scrollRAF=0;
-  function scrollToPos(){
+  function scrollToPos(force){
+    if(!force && Date.now()<followPaused) return;   // utilizatorul deruleaza manual
     cancelAnimationFrame(scrollRAF);
     scrollRAF=requestAnimationFrame(()=>{
       const el=wordSpans[Math.min(pos,wordSpans.length-1)];
@@ -293,6 +303,7 @@
       }
     }
     if(best.score>=1 && best.end>pos){
+      if(best.end-pos>5 && best.score<2) return 0;   // nu sari departe doar pe un singur cuvant
       pos=best.end; paint(); scrollToPos();
     }
     return best.score;
@@ -338,6 +349,7 @@
     setStatus('derulare automată',true);
     let acc=0;
     autoTimer=setInterval(()=>{
+      if(Date.now()<followPaused) return;  // derulezi cu degetul -> pauza
       const spd=+$('#spd').value;        // 1..100
       acc+=spd/18;                        // px per tick
       if(acc>=1){ stage.scrollTop+=Math.floor(acc); acc-=Math.floor(acc); }
@@ -365,6 +377,15 @@
     t.textContent = active ? '⏸ Pauză' : '▶ Continuă';
   }
 
+  // ---------- Hint on screen ----------
+  function showHint(){
+    let h=document.getElementById('tpHint');
+    if(!h){ h=document.createElement('div'); h.id='tpHint'; h.className='hint'; prompter.appendChild(h); }
+    h.textContent='Trage cu degetul pe ecran ca să revii • atinge un cuvânt ca să continui de acolo';
+    h.classList.remove('hide');
+    clearTimeout(h._t); h._t=setTimeout(()=>h.classList.add('hide'),4500);
+  }
+
   // ---------- Mirror ----------
   function applyMirror(){
     const h=$('#mir').checked, v=$('#mirv').checked;
@@ -380,6 +401,7 @@
     buildScript(); applyMirror();
     editor.classList.add('hidden'); prompter.classList.remove('hidden');
     running=true; stage.scrollTop=0;
+    showHint();
     startActivity();
   }
   function closePrompter(){
@@ -391,7 +413,12 @@
   // ---------- Reposition by tapping a word ----------
   scriptEl.addEventListener('click',e=>{
     const w=e.target.closest('.w'); if(!w||w.dataset.i===undefined)return;
-    pos=+w.dataset.i; paint(); scrollToPos();
+    pos=+w.dataset.i; paint(); followPaused=0; scrollToPos(true);   // continua de la cuvantul atins
+  });
+
+  // ---------- Derulare cu degetul: pauza la urmarire cat atingi + 4s dupa ----------
+  ['touchstart','touchmove','pointerdown','wheel'].forEach(ev=>{
+    stage.addEventListener(ev,()=>{ followPaused=Date.now()+4000; }, {passive:true});
   });
 
   // ---------- Buttons ----------
