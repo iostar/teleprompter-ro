@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f17">
+<title>Teleprompter Vocal RO</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon.svg">
+<style>
+  :root{
+    --bg:#0b0f17; --panel:#121826; --panel2:#0e1320; --line:#1f2a3d;
+    --txt:#e8edf5; --muted:#8a96ab; --accent:#36d399; --accent2:#2b88ff;
+    --done:#4a5a74; --cur:#ffd54a;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--bg);color:var(--txt);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    overflow:hidden;
+  }
+  button{font-family:inherit;cursor:pointer}
+  .hidden{display:none !important}
+
+  /* ---------- Editor ---------- */
+  #editor{
+    position:fixed;inset:0;display:flex;flex-direction:column;
+    padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 14px);
+    gap:12px;overflow-y:auto;
+  }
+  .brand{display:flex;align-items:center;gap:10px}
+  .brand img{width:34px;height:34px;border-radius:8px}
+  .brand h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.2px}
+  .brand small{display:block;color:var(--muted);font-weight:500;font-size:12px}
+  textarea{
+    flex:1;min-height:40vh;resize:none;border-radius:14px;border:1px solid var(--line);
+    background:var(--panel);color:var(--txt);padding:14px;font-size:17px;line-height:1.55;
+  }
+  textarea:focus{outline:2px solid var(--accent2);border-color:transparent}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .field{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;flex:1;min-width:140px}
+  .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+  .field input[type=range]{width:100%;accent-color:var(--accent)}
+  .seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .seg button{flex:1;border:0;background:transparent;color:var(--muted);padding:10px 8px;font-size:14px;font-weight:600}
+  .seg button.on{background:var(--accent);color:#06281c}
+  .chk{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px}
+  .chk input{width:20px;height:20px;accent-color:var(--accent)}
+  .start{
+    border:0;border-radius:14px;background:var(--accent);color:#06281c;
+    font-size:19px;font-weight:800;padding:16px;letter-spacing:.3px;
+  }
+  .ghost{
+    border:1px solid var(--line);border-radius:12px;background:var(--panel);
+    color:var(--txt);padding:12px 14px;font-size:14px;font-weight:600;
+  }
+  .note{color:var(--muted);font-size:12.5px;line-height:1.5;background:var(--panel2);
+    border:1px solid var(--line);border-radius:12px;padding:11px 13px}
+  .note b{color:var(--txt)}
+  #installBtn{margin-left:auto}
+
+  /* ---------- Prompter ---------- */
+  #prompter{position:fixed;inset:0;background:#000;display:flex;flex-direction:column}
+  #stage{
+    flex:1;overflow:hidden;position:relative;
+    padding:0 6vw;
+  }
+  /* reading line marker */
+  #stage::before{
+    content:"";position:absolute;left:0;right:0;top:35%;height:0;
+    border-top:2px dashed rgba(255,255,255,.14);z-index:2;pointer-events:none;
+  }
+  #script{
+    position:relative;padding-top:35vh;padding-bottom:60vh;
+    font-size:var(--fs,40px);line-height:1.5;font-weight:650;color:#9aa7bd;
+    transition:transform .15s;
+  }
+  #script.mirrorH{transform:scaleX(-1)}
+  #script.mirrorV{transform:scaleY(-1)}
+  #script.mirrorHV{transform:scale(-1,-1)}
+  .w{color:#64748b}
+  .w.done{color:#3b4b66}
+  .w.cur{color:var(--cur);text-shadow:0 0 18px rgba(255,213,74,.35)}
+  .w.near{color:#e8edf5}
+  #controls{
+    display:flex;align-items:center;gap:8px;
+    padding:10px 10px calc(env(safe-area-inset-bottom) + 10px);
+    background:linear-gradient(0deg,#0b0f17,#0b0f17f0);border-top:1px solid var(--line);
+  }
+  #controls button{
+    border:1px solid var(--line);background:var(--panel);color:var(--txt);
+    border-radius:12px;padding:10px;font-size:13px;font-weight:600;min-width:46px;
+  }
+  #controls button.primary{background:var(--accent);color:#06281c;border-color:transparent;flex:1}
+  #controls button.warn{color:#ffb4b4}
+  .spacer{flex:1}
+  #status{
+    position:absolute;top:calc(env(safe-area-inset-top) + 8px);left:0;right:0;
+    text-align:center;font-size:12.5px;color:#7f8ba1;z-index:3;pointer-events:none;
+  }
+  #status .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#55617a;margin-right:6px;vertical-align:middle}
+  #status.live .dot{background:var(--accent);box-shadow:0 0 10px var(--accent);animation:pulse 1.3s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+</style>
+</head>
+<body>
+
+<!-- ================= EDITOR ================= -->
+<main id="editor">
+  <div class="brand">
+    <img src="./icon.svg" alt="">
+    <div>
+      <h1>Teleprompter Vocal</h1>
+      <small>derulare după vocea ta · română</small>
+    </div>
+    <button id="installBtn" class="ghost hidden">Instalează</button>
+  </div>
+
+  <textarea id="text" placeholder="Scrie sau lipește aici textul pe care îl vei citi…"></textarea>
+
+  <div class="row">
+    <div class="field">
+      <label>Mărime text</label>
+      <input id="fs" type="range" min="24" max="80" value="42">
+    </div>
+    <div class="field">
+      <label>Viteză (mod Automat)</label>
+      <input id="spd" type="range" min="1" max="100" value="35">
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="seg" style="flex:1" id="mode">
+      <button data-mode="voice" class="on">🎤 După voce</button>
+      <button data-mode="auto">⏯️ Automat</button>
+    </div>
+  </div>
+
+  <div class="row">
+    <label class="chk"><input type="checkbox" id="mir"> Oglindire (sticlă teleprompter)</label>
+    <label class="chk"><input type="checkbox" id="mirv"> Răsturnat vertical</label>
+  </div>
+
+  <button class="start" id="go">▶ Pornește</button>
+
+  <div class="note" id="voiceNote">
+    <b>Sfat pentru voce:</b> apasă Pornește și permite accesul la microfon. Textul urmărește
+    ce citești și se oprește când faci pauză. Dacă recunoașterea întârzie, verifică în telefon:
+    <b>Setări → Google → Voce → Limbi</b> și descarcă <b>Română</b>.
+    Recunoașterea vocală pe Android are nevoie de internet; modul Automat merge și offline.
+  </div>
+  <div class="note hidden" id="noSpeech">
+    ⚠️ Acest browser nu suportă recunoașterea vocală. Deschide aplicația în <b>Chrome</b> pe Android,
+    sau folosește modul <b>Automat</b>.
+  </div>
+</main>
+
+<!-- ================= PROMPTER ================= -->
+<section id="prompter" class="hidden">
+  <div id="status"><span class="dot"></span><span id="statusTxt">gata</span></div>
+  <div id="stage"><div id="script"></div></div>
+  <div id="controls">
+    <button id="exit" class="warn">✕ Ieșire</button>
+    <button id="restart">↺ Start</button>
+    <button id="fsMinus">A−</button>
+    <button id="fsPlus">A+</button>
+    <button id="toggle" class="primary">⏸ Pauză</button>
+  </div>
+</section>
+
+<script>
+(function(){
+  "use strict";
+  const $ = s => document.querySelector(s);
+
+  // ---------- Elements ----------
+  const editor=$('#editor'), prompter=$('#prompter');
+  const textEl=$('#text'), stage=$('#stage'), scriptEl=$('#script');
+  const statusEl=$('#status'), statusTxt=$('#statusTxt');
+
+  // ---------- State ----------
+  let mode='voice';            // 'voice' | 'auto'
+  let running=false;           // prompter open
+  let active=false;            // listening / auto-scrolling
+  let pos=0;                   // index of next expected word
+  let wordSpans=[], wordNorm=[];
+  let rec=null, listening=false, wantListen=false;
+  let autoTimer=null;
+  let wakeLock=null;
+
+  // ---------- Persistence ----------
+  const LS={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}},
+            set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+  textEl.value = LS.get('tp_text','');
+  $('#fs').value = LS.get('tp_fs','42');
+  $('#spd').value = LS.get('tp_spd','35');
+  mode = LS.get('tp_mode','voice');
+  $('#mir').checked = LS.get('tp_mir','0')==='1';
+  $('#mirv').checked = LS.get('tp_mirv','0')==='1';
+  applyMode();
+  document.documentElement.style.setProperty('--fs', $('#fs').value+'px');
+
+  textEl.addEventListener('input',()=>LS.set('tp_text',textEl.value));
+  $('#fs').addEventListener('input',e=>{document.documentElement.style.setProperty('--fs',e.target.value+'px');LS.set('tp_fs',e.target.value)});
+  $('#spd').addEventListener('input',e=>LS.set('tp_spd',e.target.value));
+  $('#mir').addEventListener('change',e=>{LS.set('tp_mir',e.target.checked?'1':'0');applyMirror()});
+  $('#mirv').addEventListener('change',e=>{LS.set('tp_mirv',e.target.checked?'1':'0');applyMirror()});
+
+  // ---------- Mode toggle ----------
+  $('#mode').addEventListener('click',e=>{
+    const b=e.target.closest('button'); if(!b)return;
+    mode=b.dataset.mode; LS.set('tp_mode',mode); applyMode();
+  });
+  function applyMode(){
+    document.querySelectorAll('#mode button').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));
+  }
+
+  // ---------- Normalisation (diacritice RO -> ASCII) ----------
+  function norm(s){
+    return s.toLowerCase().normalize('NFD')
+      .replace(/[̀-ͯ]/g,'')
+      .replace(/[^a-z0-9]/g,'');
+  }
+
+  // ---------- Build script ----------
+  function buildScript(){
+    scriptEl.innerHTML='';
+    wordSpans=[]; wordNorm=[];
+    const lines=textEl.value.replace(/\r/g,'').split('\n');
+    lines.forEach(line=>{
+      const div=document.createElement('div');
+      div.className='line';
+      if(line.trim()===''){div.style.height='0.8em'; scriptEl.appendChild(div); return;}
+      line.split(/(\s+)/).forEach(tok=>{
+        if(/^\s+$/.test(tok)){div.appendChild(document.createTextNode(' '));return;}
+        if(tok==='')return;
+        const n=norm(tok);
+        const span=document.createElement('span');
+        span.className='w'; span.textContent=tok;
+        if(n){ // only real words are matchable
+          const idx=wordSpans.length;
+          span.dataset.i=idx;
+          wordSpans.push(span); wordNorm.push(n);
+        }
+        div.appendChild(span);
+      });
+      scriptEl.appendChild(div);
+    });
+    pos=0; paint();
+  }
+
+  // ---------- Paint highlight ----------
+  function paint(){
+    for(let i=0;i<wordSpans.length;i++){
+      const c=wordSpans[i].classList;
+      c.remove('done','cur','near');
+      if(i<pos) c.add('done');
+      else if(i===pos) c.add('cur');
+      else if(i<pos+6) c.add('near');
+    }
+  }
+
+  // ---------- Scroll current word to reading line ----------
+  let scrollRAF=0;
+  function scrollToPos(){
+    cancelAnimationFrame(scrollRAF);
+    scrollRAF=requestAnimationFrame(()=>{
+      const el=wordSpans[Math.min(pos,wordSpans.length-1)];
+      if(!el)return;
+      const target=el.offsetTop - stage.clientHeight*0.35;
+      stage.scrollTo({top:Math.max(0,target),behavior:'smooth'});
+    });
+  }
+
+  // ---------- Voice matching ----------
+  function advance(tail){
+    if(!tail.length) return 0;
+    const LOOK=16, BACK=3;
+    const lo=Math.max(0,pos-BACK), hi=Math.min(wordNorm.length,pos+LOOK);
+    let best={score:0,end:pos};
+    for(let s=lo;s<hi;s++){
+      let i=s,t=0,score=0;
+      while(t<tail.length && i<wordNorm.length){
+        if(tail[t]===wordNorm[i]){score++;i++;t++;}
+        else if(t+1<tail.length && tail[t+1]===wordNorm[i]){t++;}      // sari peste un cuvânt auzit în plus
+        else if(i+1<wordNorm.length && tail[t]===wordNorm[i+1]){i++;}  // sari peste un cuvânt din text
+        else break;
+      }
+      if(score>best.score || (score===best.score && score>0 && i>best.end)){
+        best={score,end:i};
+      }
+    }
+    if(best.score>=1 && best.end>pos){
+      pos=best.end; paint(); scrollToPos();
+    }
+    return best.score;
+  }
+
+  // ---------- Speech recognition ----------
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  function setStatus(txt,live){ statusTxt.textContent=txt; statusEl.classList.toggle('live',!!live); }
+
+  function startRec(){
+    if(!SR){ setStatus('vocea nu e disponibilă — folosește Automat',false); return; }
+    rec=new SR();
+    rec.lang='ro-RO';
+    rec.continuous=true;
+    rec.interimResults=true;
+    rec.maxAlternatives=1;
+    rec.onstart=()=>{ listening=true; setStatus('te ascult…',true); };
+    rec.onresult=e=>{
+      let chunk='';
+      for(let i=e.resultIndex;i<e.results.length;i++){ chunk+=' '+e.results[i][0].transcript; }
+      const words=chunk.split(/\s+/).map(norm).filter(Boolean);
+      const tail=words.slice(-6);
+      advance(tail);
+    };
+    rec.onerror=ev=>{
+      if(ev.error==='not-allowed' || ev.error==='service-not-allowed'){
+        wantListen=false; listening=false;
+        setStatus('acces microfon refuzat',false);
+      } else if(ev.error==='no-speech'){ /* se repornește din onend */ }
+    };
+    rec.onend=()=>{
+      listening=false;
+      if(wantListen){ try{rec.start();}catch(e){ setTimeout(()=>{try{rec.start()}catch(_){}} ,300);} }
+      else setStatus('oprit',false);
+    };
+    try{ rec.start(); }catch(e){}
+  }
+  function stopRec(){ wantListen=false; if(rec){try{rec.stop()}catch(e){}} }
+
+  // ---------- Auto scroll mode ----------
+  function startAuto(){
+    stopAuto();
+    setStatus('derulare automată',true);
+    let acc=0;
+    autoTimer=setInterval(()=>{
+      const spd=+$('#spd').value;        // 1..100
+      acc+=spd/18;                        // px per tick
+      if(acc>=1){ stage.scrollTop+=Math.floor(acc); acc-=Math.floor(acc); }
+      if(stage.scrollTop+stage.clientHeight>=stage.scrollHeight-4){ stopAuto(); setStatus('final',false); active=false; syncToggle(); }
+    },30);
+  }
+  function stopAuto(){ if(autoTimer){clearInterval(autoTimer);autoTimer=null;} }
+
+  // ---------- Wake lock ----------
+  async function lockScreen(){ try{ if('wakeLock' in navigator){ wakeLock=await navigator.wakeLock.request('screen'); } }catch(e){} }
+  function releaseScreen(){ try{ wakeLock&&wakeLock.release(); wakeLock=null; }catch(e){} }
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && running && active) lockScreen(); });
+
+  // ---------- Start / stop activity ----------
+  function startActivity(){
+    active=true; syncToggle(); lockScreen();
+    if(mode==='voice'){ wantListen=true; startRec(); } else { startAuto(); }
+  }
+  function stopActivity(){
+    active=false; syncToggle();
+    stopRec(); stopAuto(); setStatus('pauză',false);
+  }
+  function syncToggle(){
+    const t=$('#toggle');
+    t.textContent = active ? '⏸ Pauză' : '▶ Continuă';
+  }
+
+  // ---------- Mirror ----------
+  function applyMirror(){
+    const h=$('#mir').checked, v=$('#mirv').checked;
+    scriptEl.classList.remove('mirrorH','mirrorV','mirrorHV');
+    if(h&&v) scriptEl.classList.add('mirrorHV');
+    else if(h) scriptEl.classList.add('mirrorH');
+    else if(v) scriptEl.classList.add('mirrorV');
+  }
+
+  // ---------- Open / close prompter ----------
+  function openPrompter(){
+    if(!textEl.value.trim()){ textEl.focus(); return; }
+    buildScript(); applyMirror();
+    editor.classList.add('hidden'); prompter.classList.remove('hidden');
+    running=true; stage.scrollTop=0;
+    startActivity();
+  }
+  function closePrompter(){
+    stopActivity(); releaseScreen();
+    running=false;
+    prompter.classList.add('hidden'); editor.classList.remove('hidden');
+  }
+
+  // ---------- Reposition by tapping a word ----------
+  scriptEl.addEventListener('click',e=>{
+    const w=e.target.closest('.w'); if(!w||w.dataset.i===undefined)return;
+    pos=+w.dataset.i; paint(); scrollToPos();
+  });
+
+  // ---------- Buttons ----------
+  $('#go').addEventListener('click',openPrompter);
+  $('#exit').addEventListener('click',closePrompter);
+  $('#restart').addEventListener('click',()=>{ pos=0; paint(); stage.scrollTop=0; if(!active)return; if(mode==='auto'){startAuto();} });
+  $('#toggle').addEventListener('click',()=>{ active?stopActivity():startActivity(); });
+  $('#fsMinus').addEventListener('click',()=>bumpFs(-3));
+  $('#fsPlus').addEventListener('click',()=>bumpFs(3));
+  function bumpFs(d){
+    let v=Math.max(20,Math.min(96,(+$('#fs').value)+d));
+    $('#fs').value=v; document.documentElement.style.setProperty('--fs',v+'px'); LS.set('tp_fs',v); scrollToPos();
+  }
+
+  // ---------- Feature detection note ----------
+  if(!SR){ $('#noSpeech').classList.remove('hidden'); }
+
+  // ---------- PWA install ----------
+  let deferredPrompt=null;
+  window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); deferredPrompt=e; $('#installBtn').classList.remove('hidden'); });
+  $('#installBtn').addEventListener('click',async()=>{ if(!deferredPrompt)return; deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt=null; $('#installBtn').classList.add('hidden'); });
+
+  // ---------- Service worker ----------
+  if('serviceWorker' in navigator){
+    window.addEventListener('load',()=>{ navigator.serviceWorker.register('./sw.js').catch(()=>{}); });
+  }
+})();
+</script>
+</body>
+</html>
