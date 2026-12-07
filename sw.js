@@ -1,10 +1,12 @@
 /* Teleprompter Vocal RO - service worker (offline shell) */
-const CACHE = 'tp-ro-v4';
+const CACHE = 'tp-ro-v5';
 const ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './icon.svg'
+  './icon-192.png',
+  './icon-512.png',
+  './icon-512-maskable.png'
 ];
 
 self.addEventListener('install', e => {
