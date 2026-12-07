@@ -51,4 +51,4 @@ HTML / CSS / JavaScript simplu, **fără dependențe**. PWA (manifest + service 
 
 ## 📄 Licență
 
-Gratuit de folosit și de modificat.
+[MIT](LICENSE) © iostar — gratuit de folosit, modificat și distribuit, cu păstrarea mențiunii de copyright.
