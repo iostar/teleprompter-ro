@@ -22,9 +22,15 @@ Fără reclame, fără cont, fără abonament. E o aplicație web (PWA): se inst
 
 ## 📲 Instalare (Android)
 
+**Varianta A — direct din browser (recomandat):**
+
 1. Deschide linkul în **Chrome**: https://iostar.github.io/teleprompter-ro/
 2. Meniul **⋮ → Adaugă pe ecranul principal** (sau „Instalează aplicația").
 3. Deschide aplicația, scrie sau lipește textul, apasă **▶ Pornește** și permite accesul la microfon.
+
+**Varianta B — fișier APK:**
+
+Descarcă APK-ul din [ultima versiune](https://github.com/iostar/teleprompter-ro/releases/latest/download/teleprompter-vocal-ro.apk), deschide-l pe telefon și permite „instalarea din surse necunoscute". APK-ul rulează în motorul Chrome, deci recunoașterea vocală funcționează la fel ca varianta online. Vezi toate versiunile în [Releases](https://github.com/iostar/teleprompter-ro/releases).
 
 Pentru recunoaștere în română, descarcă limba în telefon:
 **Setări → Google → Voce → Limbi → Română.**
@@ -47,7 +53,7 @@ HTML / CSS / JavaScript simplu, **fără dependențe**. PWA (manifest + service 
 | `index.html` | Toată aplicația (interfață + logică, inline) |
 | `sw.js` | Service worker (funcționare offline) |
 | `manifest.webmanifest` | Manifest PWA (instalare pe ecranul principal) |
-| `icon.svg` | Iconița aplicației |
+| `icon-192.png` / `icon-512.png` | Iconițele aplicației |
 
 ## 📄 Licență
 
