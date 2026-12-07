@@ -1,0 +1,54 @@
+# 🎤 Teleprompter Vocal RO
+
+Un teleprompter **gratuit pentru Android**, în limba română, care **derulează textul după vocea ta**. Îl deschizi în browser, îl instalezi pe ecranul principal și citești — textul te urmărește și se oprește când faci pauză.
+
+**👉 Aplicația live: https://iostar.github.io/teleprompter-ro/**
+
+> *A free, voice-driven teleprompter for Android, in Romanian. Open it in the browser, add it to your home screen, and the text follows your voice as you read.*
+
+Fără reclame, fără cont, fără abonament. E o aplicație web (PWA): se instalează ca o aplicație obișnuită și pornește și offline (modul Automat).
+
+---
+
+## ✨ Funcții
+
+- 🎙️ **Derulare după voce (română)** — textul urmărește ce citești, evidențiază cuvântul curent și se oprește când faci pauză. Funcționează robust chiar și fără diacritice perfecte și sare peste porțiuni dacă citești mai departe.
+- ⏯️ **Mod Automat** — derulare cu viteză reglabilă (merge și offline).
+- 🖐️ **Derulare cu degetul** — tragi oricând pe ecran ca să revii la ce s-a sărit; atingi un cuvânt și citirea continuă de acolo.
+- 📚 **Bibliotecă de texte** — salvezi, încarci și ștergi mai multe scenarii, direct pe telefon.
+- ⏱️ **Cronometru + durată țintă** — alegi, de ex., `1:00`; bara de sus devine galbenă la 80% și roșie când depășești. Vezi și timpul estimat de citire al textului.
+- 🪞 **Oglindire** (pentru sticlă de teleprompter), **mărime text** reglabilă, **ecran mereu aprins**.
+- 🎧 **Selector de microfon** cu test de nivel live.
+
+## 📲 Instalare (Android)
+
+1. Deschide linkul în **Chrome**: https://iostar.github.io/teleprompter-ro/
+2. Meniul **⋮ → Adaugă pe ecranul principal** (sau „Instalează aplicația").
+3. Deschide aplicația, scrie sau lipește textul, apasă **▶ Pornește** și permite accesul la microfon.
+
+Pentru recunoaștere în română, descarcă limba în telefon:
+**Setări → Google → Voce → Limbi → Română.**
+
+## ⚠️ Limitări
+
+- **Doar pentru Android.** Pe desktop recunoașterea vocală poate să nu pornească (depinde de browser și sistem).
+- **Recunoașterea vocală are nevoie de internet** — folosește motorul de recunoaștere al telefonului. Modul Automat merge offline.
+- Motorul browserului (Web Speech API) folosește **microfonul implicit** al sistemului; pe Android, implicitul funcționează bine.
+- Unele telefoane nu permit microfonul și camera active în același timp.
+
+## 🛠️ Tehnologii
+
+HTML / CSS / JavaScript simplu, **fără dependențe**. PWA (manifest + service worker) peste **Web Speech API** (`SpeechRecognition`, limba `ro-RO`). Totul rulează în browser — nimic nu este trimis către vreun server propriu.
+
+## 📂 Structură
+
+| Fișier | Rol |
+|---|---|
+| `index.html` | Toată aplicația (interfață + logică, inline) |
+| `sw.js` | Service worker (funcționare offline) |
+| `manifest.webmanifest` | Manifest PWA (instalare pe ecranul principal) |
+| `icon.svg` | Iconița aplicației |
+
+## 📄 Licență
+
+Gratuit de folosit și de modificat.
