@@ -52,6 +52,14 @@
   .meter{height:12px;background:#0e1320;border:1px solid var(--line);border-radius:7px;overflow:hidden;margin-top:10px}
   #micBar{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .06s}
   .micmsg{color:var(--muted);font-size:12.5px;margin-top:8px;min-height:1em;line-height:1.4}
+  #targetBar{position:absolute;top:0;left:0;right:0;height:4px;background:#1a2336;z-index:4;display:none}
+  #targetFill{height:100%;width:0;background:var(--accent);transition:width .25s linear,background .25s}
+  #timerBox{position:absolute;top:calc(env(safe-area-inset-top) + 10px);right:12px;z-index:4;
+    font-variant-numeric:tabular-nums;font-size:13.5px;color:#aeb8ca;background:#0b0f17b3;
+    padding:3px 9px;border-radius:9px;border:1px solid var(--line)}
+  #timerTgt{color:#6b7689}
+  #timerBox.warn #timerCur{color:#ffd54a}
+  #timerBox.over #timerCur{color:#ff7a7a}
   .start{
     border:0;border-radius:14px;background:var(--accent);color:#06281c;
     font-size:19px;font-weight:800;padding:16px;letter-spacing:.3px;
@@ -132,6 +140,19 @@
 
   <textarea id="text" placeholder="Scrie sau lipește aici textul pe care îl vei citi…"></textarea>
 
+  <div class="field" id="libBox">
+    <label>Texte salvate</label>
+    <div class="row" style="gap:8px;flex-wrap:nowrap">
+      <select id="libSel" class="sel"><option value="">— alege un text salvat —</option></select>
+      <button type="button" class="ghost" id="libNew">＋ Nou</button>
+    </div>
+    <div class="row" style="gap:8px;margin-top:8px">
+      <button type="button" class="ghost" id="libSave" style="flex:1">💾 Salvează</button>
+      <button type="button" class="ghost" id="libDel" style="flex:1">🗑️ Șterge</button>
+    </div>
+    <div id="libMsg" class="micmsg"></div>
+  </div>
+
   <div class="row">
     <div class="field">
       <label>Mărime text</label>
@@ -150,6 +171,19 @@
     </div>
   </div>
 
+  <div class="field">
+    <label>Durată țintă <span id="estInfo" style="color:var(--muted);font-weight:500;font-size:12px"></span></label>
+    <select id="target" class="sel" style="width:100%">
+      <option value="0">Fără țintă</option>
+      <option value="30">0:30</option>
+      <option value="60">1:00</option>
+      <option value="90">1:30</option>
+      <option value="120">2:00</option>
+      <option value="180">3:00</option>
+      <option value="300">5:00</option>
+    </select>
+  </div>
+
   <div class="field" id="micBox">
     <label>Microfon</label>
     <div class="row" style="gap:8px;flex-wrap:nowrap">
@@ -157,6 +191,7 @@
       <button type="button" class="ghost" id="micTest">🎙️ Testează</button>
     </div>
     <div id="micMeter" class="meter hidden"><div id="micBar"></div></div>
+    <label class="chk" style="margin-top:10px"><input type="checkbox" id="micForce"> Încearcă să folosești acest microfon la recunoaștere (experimental)</label>
     <div id="micMsg" class="micmsg">Testează ca să confirmi că microfonul captează sunet.</div>
   </div>
 
@@ -181,6 +216,8 @@
 
 <!-- ================= PROMPTER ================= -->
 <section id="prompter" class="hidden">
+  <div id="targetBar"><div id="targetFill"></div></div>
+  <div id="timerBox"><span id="timerCur">0:00</span><span id="timerTgt"></span></div>
   <div id="status"><span class="dot"></span><span id="statusTxt">gata</span></div>
   <div id="stage"><div id="script"></div></div>
   <div id="controls">
@@ -225,7 +262,7 @@
   applyMode();
   document.documentElement.style.setProperty('--fs', $('#fs').value+'px');
 
-  textEl.addEventListener('input',()=>LS.set('tp_text',textEl.value));
+  textEl.addEventListener('input',()=>{ LS.set('tp_text',textEl.value); updateEst(); });
   $('#fs').addEventListener('input',e=>{document.documentElement.style.setProperty('--fs',e.target.value+'px');LS.set('tp_fs',e.target.value)});
   $('#spd').addEventListener('input',e=>LS.set('tp_spd',e.target.value));
   $('#mir').addEventListener('change',e=>{LS.set('tp_mir',e.target.checked?'1':'0');applyMirror()});
@@ -239,6 +276,90 @@
   function applyMode(){
     document.querySelectorAll('#mode button').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));
   }
+
+  // ---------- Library of saved scripts ----------
+  const libSel=$('#libSel'), libMsg=$('#libMsg');
+  let library; try{ library=JSON.parse(LS.get('tp_library','[]'))||[]; }catch(e){ library=[]; }
+  let libCurrentId=LS.get('tp_libcur','');
+  function saveLibrary(){ LS.set('tp_library',JSON.stringify(library)); }
+  function renderLib(){
+    if(!libSel)return;
+    libSel.innerHTML='<option value="">— alege un text salvat —</option>';
+    library.forEach(it=>{ const o=document.createElement('option'); o.value=it.id; o.textContent=it.name; libSel.appendChild(o); });
+    libSel.value=(libCurrentId && library.some(x=>x.id===libCurrentId))?libCurrentId:'';
+  }
+  function libFlash(m){ if(libMsg){ libMsg.textContent=m; clearTimeout(libMsg._t); libMsg._t=setTimeout(()=>{libMsg.textContent='';},2600); } }
+  renderLib();
+  if(libSel) libSel.addEventListener('change',()=>{
+    const it=library.find(x=>x.id===libSel.value);
+    if(it){ textEl.value=it.text; LS.set('tp_text',it.text); libCurrentId=it.id; LS.set('tp_libcur',it.id); updateEst(); }
+    else { libCurrentId=''; LS.set('tp_libcur',''); }
+  });
+  if($('#libSave')) $('#libSave').addEventListener('click',()=>{
+    if(!textEl.value.trim()){ libFlash('Scrie un text întâi.'); return; }
+    let it=library.find(x=>x.id===libCurrentId);
+    if(it){ it.text=textEl.value; saveLibrary(); libFlash('Actualizat: '+it.name); }
+    else{
+      let name=(window.prompt('Nume pentru acest text:','Text '+(library.length+1))||'').trim();
+      if(!name) return;
+      const id='s'+Date.now().toString(36);
+      library.push({id,name,text:textEl.value}); libCurrentId=id; LS.set('tp_libcur',id);
+      saveLibrary(); renderLib(); libFlash('Salvat: '+name);
+    }
+  });
+  if($('#libNew')) $('#libNew').addEventListener('click',()=>{
+    libCurrentId=''; LS.set('tp_libcur',''); if(libSel)libSel.value='';
+    textEl.value=''; LS.set('tp_text',''); updateEst(); textEl.focus();
+  });
+  if($('#libDel')) $('#libDel').addEventListener('click',()=>{
+    const it=library.find(x=>x.id===(libSel?libSel.value:''));
+    if(!it){ libFlash('Alege un text salvat de șters.'); return; }
+    if(!window.confirm('Ștergi „'+it.name+'”?')) return;
+    library=library.filter(x=>x.id!==it.id);
+    if(libCurrentId===it.id){ libCurrentId=''; LS.set('tp_libcur',''); }
+    saveLibrary(); renderLib(); libFlash('Șters.');
+  });
+
+  // ---------- Estimated reading time ----------
+  function updateEst(){
+    const el=$('#estInfo'); if(!el)return;
+    const words=(textEl.value.match(/\S+/g)||[]).length;
+    el.textContent = words ? ('· '+words+' cuv · ≈ '+fmtT(Math.round(words/150*60))) : '';
+  }
+  updateEst();
+
+  // ---------- Mic force (experimental) ----------
+  if($('#micForce')){ $('#micForce').checked=LS.get('tp_micforce','0')==='1';
+    $('#micForce').addEventListener('change',e=>LS.set('tp_micforce',e.target.checked?'1':'0')); }
+
+  // ---------- Timer / target duration ----------
+  const targetSel=$('#target');
+  let targetSecs=+(LS.get('tp_target','0'))||0;
+  let tElapsed=0,tStart=0,tInt=null,tRunning=false;
+  if(targetSel){ targetSel.value=String(targetSecs);
+    targetSel.addEventListener('change',()=>{ targetSecs=+targetSel.value||0; LS.set('tp_target',targetSel.value); updateTimer(); }); }
+  function fmtT(s){ s=Math.max(0,Math.floor(s)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
+  function curMs(){ return tElapsed+(tRunning?Date.now()-tStart:0); }
+  function startTimer(){ if(tInt)clearInterval(tInt); tStart=Date.now(); tRunning=true; tInt=setInterval(updateTimer,200); updateTimer(); }
+  function pauseTimer(){ if(tRunning){ tElapsed+=Date.now()-tStart; tRunning=false; } if(tInt){clearInterval(tInt);tInt=null;} updateTimer(); }
+  function resetTimer(){ tElapsed=0; tStart=Date.now(); updateTimer(); }
+  function updateTimer(){
+    const cur=curMs()/1000;
+    const tc=$('#timerCur'); if(tc)tc.textContent=fmtT(cur);
+    const tt=$('#timerTgt'), bar=$('#targetBar'), fill=$('#targetFill'), box=$('#timerBox');
+    if(targetSecs>0){
+      if(tt)tt.textContent=' / '+fmtT(targetSecs);
+      const ratio=cur/targetSecs;
+      if(bar)bar.style.display='block';
+      if(fill){ fill.style.width=Math.min(100,ratio*100)+'%'; fill.style.background=ratio>=1?'#ff7a7a':(ratio>=0.8?'#ffd54a':'var(--accent)'); }
+      if(box){ box.classList.toggle('warn',ratio>=0.8&&ratio<1); box.classList.toggle('over',ratio>=1); }
+    } else {
+      if(tt)tt.textContent='';
+      if(bar)bar.style.display='none';
+      if(box)box.classList.remove('warn','over');
+    }
+  }
+  updateTimer();
 
   // ---------- Normalisation (diacritice RO -> ASCII) ----------
   function norm(s){
@@ -392,8 +513,9 @@
 
   async function primeVoiceMic(){
     releaseHeld();
+    const force=$('#micForce')&&$('#micForce').checked;
     const id=micSel?micSel.value:'';
-    if(!id || micFallback) return;                 // implicit sau fallback -> lasa sistemul sa aleaga
+    if(!force || !id || micFallback) return;        // implicit: recunoasterea foloseste microfonul de sistem, pornind fiabil
     try{ heldStream=await navigator.mediaDevices.getUserMedia({audio:{deviceId:{exact:id}}}); }
     catch(e){ heldStream=null; }                    // dispozitiv indisponibil -> implicit
   }
@@ -446,7 +568,7 @@
       const spd=+$('#spd').value;        // 1..100
       acc+=spd/18;                        // px per tick
       if(acc>=1){ stage.scrollTop+=Math.floor(acc); acc-=Math.floor(acc); }
-      if(stage.scrollTop+stage.clientHeight>=stage.scrollHeight-4){ stopAuto(); setStatus('final',false); active=false; syncToggle(); }
+      if(stage.scrollTop+stage.clientHeight>=stage.scrollHeight-4){ stopAuto(); pauseTimer(); setStatus('final',false); active=false; syncToggle(); }
     },30);
   }
   function stopAuto(){ if(autoTimer){clearInterval(autoTimer);autoTimer=null;} }
@@ -458,12 +580,12 @@
 
   // ---------- Start / stop activity ----------
   async function startActivity(){
-    active=true; syncToggle(); lockScreen();
+    active=true; syncToggle(); lockScreen(); startTimer();
     if(mode==='voice'){ await primeVoiceMic(); wantListen=true; startRec(); } else { startAuto(); }
   }
   function stopActivity(){
     active=false; syncToggle();
-    stopRec(); stopAuto(); releaseHeld(); setStatus('pauză',false);
+    stopRec(); stopAuto(); releaseHeld(); pauseTimer(); setStatus('pauză',false);
   }
   function syncToggle(){
     const t=$('#toggle');
@@ -494,6 +616,7 @@
     buildScript(); applyMirror();
     editor.classList.add('hidden'); prompter.classList.remove('hidden');
     running=true; stage.scrollTop=0; micFallback=false; stopMicTest();
+    resetTimer();
     showHint();
     startActivity();
   }
@@ -517,7 +640,7 @@
   // ---------- Buttons ----------
   $('#go').addEventListener('click',openPrompter);
   $('#exit').addEventListener('click',closePrompter);
-  $('#restart').addEventListener('click',()=>{ pos=0; paint(); stage.scrollTop=0; if(!active)return; if(mode==='auto'){startAuto();} });
+  $('#restart').addEventListener('click',()=>{ pos=0; paint(); stage.scrollTop=0; resetTimer(); if(!active)return; startTimer(); if(mode==='auto'){startAuto();} });
   $('#toggle').addEventListener('click',()=>{ active?stopActivity():startActivity(); });
   $('#fsMinus').addEventListener('click',()=>bumpFs(-3));
   $('#fsPlus').addEventListener('click',()=>bumpFs(3));
