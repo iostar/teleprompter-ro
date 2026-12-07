@@ -48,6 +48,10 @@
   .seg button.on{background:var(--accent);color:#06281c}
   .chk{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px}
   .chk input{width:20px;height:20px;accent-color:var(--accent)}
+  .sel{flex:1;min-width:0;background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:15px}
+  .meter{height:12px;background:#0e1320;border:1px solid var(--line);border-radius:7px;overflow:hidden;margin-top:10px}
+  #micBar{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .06s}
+  .micmsg{color:var(--muted);font-size:12.5px;margin-top:8px;min-height:1em;line-height:1.4}
   .start{
     border:0;border-radius:14px;background:var(--accent);color:#06281c;
     font-size:19px;font-weight:800;padding:16px;letter-spacing:.3px;
@@ -144,6 +148,16 @@
       <button data-mode="voice" class="on">🎤 După voce</button>
       <button data-mode="auto">⏯️ Automat</button>
     </div>
+  </div>
+
+  <div class="field" id="micBox">
+    <label>Microfon</label>
+    <div class="row" style="gap:8px;flex-wrap:nowrap">
+      <select id="micSel" class="sel"><option value="">Implicit (sistem)</option></select>
+      <button type="button" class="ghost" id="micTest">🎙️ Testează</button>
+    </div>
+    <div id="micMeter" class="meter hidden"><div id="micBar"></div></div>
+    <div id="micMsg" class="micmsg">Testează ca să confirmi că microfonul captează sunet.</div>
   </div>
 
   <div class="row">
@@ -309,6 +323,82 @@
     return best.score;
   }
 
+  // ---------- Microphone selector + live test meter ----------
+  const micSel=$('#micSel'), micTestBtn=$('#micTest'), micMeter=$('#micMeter'), micBar=$('#micBar'), micMsg=$('#micMsg');
+  let heldStream=null, micFallback=false, testStream=null, testCtx=null, meterRAF=0;
+
+  if(micSel){
+    micSel.value = LS.get('tp_mic','');
+    micSel.addEventListener('change',()=>{ LS.set('tp_mic',micSel.value); micFallback=false; if(testStream) startMicTest(); });
+  }
+
+  async function refreshDevices(){
+    if(!micSel || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+    try{
+      const list=await navigator.mediaDevices.enumerateDevices();
+      const ins=list.filter(d=>d.kind==='audioinput');
+      const cur=micSel.value || LS.get('tp_mic','');
+      micSel.innerHTML='';
+      const def=document.createElement('option'); def.value=''; def.textContent='Implicit (sistem)'; micSel.appendChild(def);
+      ins.forEach((d,i)=>{ const o=document.createElement('option'); o.value=d.deviceId; o.textContent=d.label||('Microfon '+(i+1)); micSel.appendChild(o); });
+      micSel.value = [...micSel.options].some(o=>o.value===cur) ? cur : '';
+    }catch(e){}
+  }
+
+  async function startMicTest(){
+    stopMicTest();
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ if(micMsg)micMsg.textContent='Microfonul nu e disponibil in acest browser.'; return; }
+    const id=micSel?micSel.value:'';
+    try{
+      testStream=await navigator.mediaDevices.getUserMedia({audio: id?{deviceId:{exact:id}}:true});
+    }catch(e){
+      if(micMsg)micMsg.textContent='Nu pot deschide microfonul ales. Verifica permisiunea sau alege altul.';
+      return;
+    }
+    await refreshDevices();
+    if(micSel && id) micSel.value=id;
+    try{
+      testCtx=new (window.AudioContext||window.webkitAudioContext)();
+      const src=testCtx.createMediaStreamSource(testStream);
+      const an=testCtx.createAnalyser(); an.fftSize=512;
+      src.connect(an);
+      const data=new Uint8Array(an.fftSize);
+      if(micMeter)micMeter.classList.remove('hidden');
+      if(micMsg)micMsg.textContent='Vorbește — bara de mai jos ar trebui să se miște.';
+      const tick=()=>{
+        an.getByteTimeDomainData(data);
+        let peak=0; for(let i=0;i<data.length;i++){ const v=Math.abs(data[i]-128); if(v>peak)peak=v; }
+        if(micBar)micBar.style.width=Math.min(100,Math.round(peak/128*200))+'%';
+        meterRAF=requestAnimationFrame(tick);
+      };
+      tick();
+    }catch(e){}
+    if(micTestBtn)micTestBtn.textContent='■ Oprește';
+  }
+  function stopMicTest(){
+    cancelAnimationFrame(meterRAF);
+    if(testCtx){ try{testCtx.close();}catch(e){} testCtx=null; }
+    if(testStream){ try{testStream.getTracks().forEach(t=>t.stop());}catch(e){} testStream=null; }
+    if(micBar)micBar.style.width='0%';
+    if(micMeter)micMeter.classList.add('hidden');
+    if(micTestBtn)micTestBtn.textContent='🎙️ Testează';
+  }
+  if(micTestBtn){ micTestBtn.addEventListener('click',()=>{ testStream?stopMicTest():startMicTest(); }); }
+
+  refreshDevices();
+  if(navigator.mediaDevices && navigator.mediaDevices.addEventListener){
+    try{ navigator.mediaDevices.addEventListener('devicechange',refreshDevices); }catch(e){}
+  }
+
+  async function primeVoiceMic(){
+    releaseHeld();
+    const id=micSel?micSel.value:'';
+    if(!id || micFallback) return;                 // implicit sau fallback -> lasa sistemul sa aleaga
+    try{ heldStream=await navigator.mediaDevices.getUserMedia({audio:{deviceId:{exact:id}}}); }
+    catch(e){ heldStream=null; }                    // dispozitiv indisponibil -> implicit
+  }
+  function releaseHeld(){ if(heldStream){ try{heldStream.getTracks().forEach(t=>t.stop());}catch(e){} heldStream=null; } }
+
   // ---------- Speech recognition ----------
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   function setStatus(txt,live){ statusTxt.textContent=txt; statusEl.classList.toggle('live',!!live); }
@@ -332,6 +422,9 @@
       if(ev.error==='not-allowed' || ev.error==='service-not-allowed'){
         wantListen=false; listening=false;
         setStatus('acces microfon refuzat',false);
+      } else if(ev.error==='audio-capture'){
+        micFallback=true; releaseHeld();            // microfonul ales nu se poate deschide cu recunoasterea -> implicit
+        setStatus('microfon ales indisponibil — folosesc implicitul',false);
       } else if(ev.error==='no-speech'){ /* se repornește din onend */ }
     };
     rec.onend=()=>{
@@ -364,13 +457,13 @@
   document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && running && active) lockScreen(); });
 
   // ---------- Start / stop activity ----------
-  function startActivity(){
+  async function startActivity(){
     active=true; syncToggle(); lockScreen();
-    if(mode==='voice'){ wantListen=true; startRec(); } else { startAuto(); }
+    if(mode==='voice'){ await primeVoiceMic(); wantListen=true; startRec(); } else { startAuto(); }
   }
   function stopActivity(){
     active=false; syncToggle();
-    stopRec(); stopAuto(); setStatus('pauză',false);
+    stopRec(); stopAuto(); releaseHeld(); setStatus('pauză',false);
   }
   function syncToggle(){
     const t=$('#toggle');
@@ -400,7 +493,7 @@
     if(!textEl.value.trim()){ textEl.focus(); return; }
     buildScript(); applyMirror();
     editor.classList.add('hidden'); prompter.classList.remove('hidden');
-    running=true; stage.scrollTop=0;
+    running=true; stage.scrollTop=0; micFallback=false; stopMicTest();
     showHint();
     startActivity();
   }
