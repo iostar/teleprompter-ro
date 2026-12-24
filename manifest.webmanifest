@@ -1,7 +1,7 @@
 {
   "name": "Teleprompter Vocal RO",
   "short_name": "Teleprompter",
-  "description": "Teleprompter care deruleaza dupa vocea ta, in limba romana.",
+  "description": "Teleprompter care deruleaza dupa vocea ta, in limba romana si maghiara.",
   "lang": "ro",
   "dir": "ltr",
   "start_url": "./",
