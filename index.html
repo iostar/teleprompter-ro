@@ -546,6 +546,7 @@
       const pace=reading ? Math.max(0,target-hist[0][1])/Math.max(2,(now-hist[0][0])/1000) : 0;   // px/s
       const want=Math.max(0, pace+gap*0.7);
       v+=(want-v)*0.06;                               // accelerare si franare treptata
+      v=Math.min(v, Math.max(0,gap+10)*2);            // nu trece de cuvantul curent (ar iesi din ecran)
       if(v>3) glide(v*0.03);
     },30);
   }
