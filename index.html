@@ -91,13 +91,11 @@
     scrollbar-width:none;
   }
   #stage::-webkit-scrollbar{display:none}
-  /* reading line marker */
-  #stage::before{
-    content:"";position:absolute;left:0;right:0;top:35%;height:0;
-    border-top:2px dashed rgba(255,255,255,.14);z-index:2;pointer-events:none;
-  }
+  /* linia de citire: fixa, sus, chiar sub camera frontala */
+  #prompter{--line:calc(env(safe-area-inset-top) + 72px)}
+  #readLine{position:absolute;left:0;right:0;top:var(--line);border-top:2px dashed rgba(255,255,255,.22);z-index:3;pointer-events:none}
   #script{
-    position:relative;padding-top:35vh;padding-bottom:60vh;
+    position:relative;padding-top:var(--line);padding-bottom:85vh;
     font-size:var(--fs,40px);line-height:1.5;font-weight:650;color:#9aa7bd;
     transition:transform .15s;
   }
@@ -287,6 +285,7 @@
   <video id="cam" class="hidden" autoplay muted playsinline></video>
   <div id="recBadge" class="hidden">● REC</div>
   <div id="count" class="hidden"></div>
+  <div id="readLine"></div>
   <div id="stage"><div id="script"></div></div>
   <div id="controls">
     <button id="recBtn" class="hidden">● Filmează</button>
@@ -513,6 +512,7 @@
   }
 
   // ---------- Scroll current word to reading line ----------
+  const lineY=()=>$('#readLine').offsetTop;
   let scrollRAF=0;
   function scrollToPos(force){
     if(!force && Date.now()<followPaused) return;   // utilizatorul deruleaza manual
@@ -520,7 +520,7 @@
     scrollRAF=requestAnimationFrame(()=>{
       const el=wordSpans[Math.min(pos,wordSpans.length-1)];
       if(!el)return;
-      const target=el.offsetTop - stage.clientHeight*0.35;
+      const target=el.offsetTop - lineY();
       stage.scrollTo({top:Math.max(0,target),behavior:'smooth'});
     });
   }
@@ -532,7 +532,7 @@
     const el=wordSpans[Math.min(pos,wordSpans.length-1)];
     if(!el) return 0;
     const inLine=el.offsetLeft/Math.max(1,scriptEl.clientWidth);   // unde e cuvantul pe rand
-    return Math.max(0, el.offsetTop + el.offsetHeight*inLine - stage.clientHeight*0.35);
+    return Math.max(0, el.offsetTop + el.offsetHeight*inLine - lineY());
   }
   function startFollow(){
     stopFollow();
@@ -896,7 +896,7 @@
   function reanchor(){
     if(holding || !dragged) return;
     dragged=false;
-    const line=stage.scrollTop+stage.clientHeight*0.35;
+    const line=stage.scrollTop+lineY();
     const i=wordSpans.findIndex(w=>w.offsetTop+w.offsetHeight>line);
     if(i>=0){ pos=i; paint(); }              // urmarirea continua de aici
     followPaused=Date.now()+800;
