@@ -132,6 +132,22 @@
     border-radius:12px;font-size:13.5px;max-width:86%;text-align:center;line-height:1.4;
     z-index:5;transition:opacity .4s;box-shadow:0 8px 30px #0008;pointer-events:none}
   .hint.hide{opacity:0}
+  #script.center{text-align:center;padding-left:8vw;padding-right:8vw}
+
+  /* ---------- Filmare video ---------- */
+  #cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;background:#000}
+  #cam.front{transform:scaleX(-1)}
+  #prompter.filming #stage{z-index:1;background:rgba(0,0,0,.45)}
+  #prompter.filming .w{color:#e8edf5;text-shadow:0 2px 6px #000}
+  #prompter.filming .w.done{color:#8a96ab}
+  #prompter.filming .w.cur{color:var(--cur)}
+  #prompter.filming #controls{position:relative;z-index:2;flex-wrap:wrap}
+  #controls button#recBtn{flex-basis:100%;background:#d93636;border-color:transparent;color:#fff;font-size:16px;font-weight:800;padding:13px}
+  #recBadge{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:12px;z-index:4;background:#d93636;color:#fff;font-size:13px;font-weight:800;padding:3px 9px;border-radius:9px}
+  #count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:120px;font-weight:800;color:#fff;text-shadow:0 0 30px #000;z-index:6;pointer-events:none}
+  #saveBox{position:fixed;inset:0;z-index:20;background:#0b0f17f2;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:20px}
+  #saveBox video{width:100%;max-height:52vh;background:#000;border-radius:12px}
+  #saveBox a.start{text-align:center;text-decoration:none}
 </style>
 </head>
 <body>
@@ -173,6 +189,17 @@
       <label>Viteză (mod Automat)</label>
       <input id="spd" type="range" min="1" max="100" value="35">
     </div>
+  </div>
+
+  <div class="row">
+    <div class="field">
+      <label for="lang">Limba de citire (După voce)</label>
+      <select id="lang" class="sel" style="width:100%">
+        <option value="ro-RO">Română</option>
+        <option value="hu-HU">Magyar</option>
+      </select>
+    </div>
+    <label class="chk field"><input type="checkbox" id="center"> Text centrat, pe o coloană mai îngustă</label>
   </div>
 
   <div class="row">
@@ -218,12 +245,15 @@
     </div>
   </details>
 
-  <details class="acc">
-    <summary>📲 Aplicație Android (APK)</summary>
+  <details class="acc" id="camBox">
+    <summary>🎥 Filmare video</summary>
     <div class="acc-body">
-    <a id="apkBtn" href="https://github.com/iostar/teleprompter-ro/releases/latest/download/teleprompter-vocal-ro.apk" download
-       style="display:block;text-align:center;text-decoration:none;font-weight:700;padding:13px;border-radius:12px;background:#1b2436;color:var(--fg);border:1px solid #2b3650">⬇️ Descarcă APK pentru Android</a>
-    <div class="micmsg">Varianta online rămâne aici, în browser. APK-ul o instalează ca aplicație de sine stătătoare. După descărcare, deschide fișierul și permite „instalarea din surse necunoscute". La prima pornire se poate afișa scurt bara cu adresa — e normal.</div>
+    <label class="chk"><input type="checkbox" id="camOn"> Filmează-mă în timp ce citesc</label>
+    <select id="camFacing" class="sel" style="width:100%;margin-top:10px">
+      <option value="user">Camera frontală</option>
+      <option value="environment">Camera din spate</option>
+    </select>
+    <div class="micmsg">Textul apare peste imaginea camerei, dar nu se vede în filmare. La final salvezi sau distribui clipul. În modul „După voce”, în timpul filmării textul curge cât vorbești și se oprește la pauză, cu viteza din „Viteză”.</div>
     </div>
   </details>
 
@@ -246,8 +276,12 @@
   <div id="targetBar"><div id="targetFill"></div></div>
   <div id="timerBox"><span id="timerCur">0:00</span><span id="timerTgt"></span></div>
   <div id="status"><span class="dot"></span><span id="statusTxt">gata</span></div>
+  <video id="cam" class="hidden" autoplay muted playsinline></video>
+  <div id="recBadge" class="hidden">● REC</div>
+  <div id="count" class="hidden"></div>
   <div id="stage"><div id="script"></div></div>
   <div id="controls">
+    <button id="recBtn" class="hidden">● Filmează</button>
     <button id="exit" class="warn">✕ Ieșire</button>
     <button id="restart">↺ Start</button>
     <button id="fsMinus">A−</button>
@@ -255,6 +289,13 @@
     <button id="toggle" class="primary">⏸ Pauză</button>
   </div>
 </section>
+
+<div id="saveBox" class="hidden">
+  <video id="playback" controls playsinline></video>
+  <a id="dlBtn" class="start" download>⬇️ Salvează în telefon</a>
+  <button type="button" class="ghost" id="shareBtn">📤 Distribuie</button>
+  <button type="button" class="ghost" id="closeSave">Închide</button>
+</div>
 
 <script>
 (function(){
@@ -277,6 +318,30 @@
   let followPaused=0;            // pana la acest timestamp urmarirea automata e oprita (derulezi cu degetul)
   let wakeLock=null;
 
+  // ---------- Limba interfetei (romana / maghiara) ----------
+  const HU={"derulare după vocea ta · română": "a hangodat követő súgógép · magyar", "Instalează": "Telepítés", "Scrie sau lipește aici textul pe care îl vei citi…": "Írd vagy illeszd be ide a felolvasandó szöveget…", "📚 Texte salvate": "📚 Mentett szövegek", "— alege un text salvat —": "— válassz mentett szöveget —", "＋ Nou": "＋ Új", "💾 Salvează": "💾 Mentés", "🗑️ Șterge": "🗑️ Törlés", "Mărime text": "Betűméret", "Viteză (mod Automat)": "Sebesség (Automata mód)", "Limba de citire (După voce)": "Felolvasás nyelve (Hang után)", "Text centrat, pe o coloană mai îngustă": "Középre igazított, keskenyebb oszlop", "🎤 După voce": "🎤 Hang után", "⏯️ Automat": "⏯️ Automata", "⏱️ Durată țintă": "⏱️ Célidő", "Fără țintă": "Nincs célidő", "🎙️ Microfon": "🎙️ Mikrofon", "Implicit (sistem)": "Alapértelmezett (rendszer)", "🎙️ Testează": "🎙️ Teszt", "Încearcă să folosești acest microfon la recunoaștere (experimental)": "Próbálja ezt a mikrofont használni a felismeréshez (kísérleti)", "Testează ca să confirmi că microfonul captează sunet.": "Teszteld, hogy a mikrofon veszi-e a hangot.", "🪞 Oglindire și răsturnare": "🪞 Tükrözés és fordítás", "Oglindire (sticlă teleprompter)": "Tükrözés (súgógép-üveg)", "Răsturnat vertical": "Függőleges fordítás", "🎥 Filmare video": "🎥 Videófelvétel", "Filmează-mă în timp ce citesc": "Vegyen fel videóra olvasás közben", "Camera frontală": "Előlapi kamera", "Camera din spate": "Hátlapi kamera", "Textul apare peste imaginea camerei, dar nu se vede în filmare. La final salvezi sau distribui clipul. În modul „După voce”, în timpul filmării textul curge cât vorbești și se oprește la pauză, cu viteza din „Viteză”.": "A szöveg a kamera képe fölött jelenik meg, de a felvételen nem látszik. A végén elmentheted vagy megoszthatod a videót. „Hang után” módban felvétel közben a szöveg addig gördül, amíg beszélsz, szünetnél megáll, a „Sebesség” szerinti tempóban.", "▶ Pornește": "▶ Indítás", "gata": "kész", "● Filmează": "● Felvétel", "✕ Ieșire": "✕ Kilépés", "↺ Start": "↺ Elölről", "⏸ Pauză": "⏸ Szünet", "▶ Continuă": "▶ Folytatás", "⬇️ Salvează în telefon": "⬇️ Mentés a telefonra", "📤 Distribuie": "📤 Megosztás", "Închide": "Bezárás", "Scrie un text întâi.": "Előbb írj be egy szöveget.", "Actualizat: ": "Frissítve: ", "Nume pentru acest text:": "A szöveg neve:", "Text ": "Szöveg ", "Salvat: ": "Elmentve: ", "Alege un text salvat de șters.": "Válaszd ki a törlendő szöveget.", "Ștergi „": "Törlöd: „", "Șters.": "Törölve.", " cuv · ≈ ": " szó · ≈ ", "Microfon ": "Mikrofon ", "Microfonul nu e disponibil in acest browser.": "A mikrofon nem érhető el ebben a böngészőben.", "Nu pot deschide microfonul ales. Verifica permisiunea sau alege altul.": "A kiválasztott mikrofon nem nyitható meg. Ellenőrizd az engedélyt, vagy válassz másikat.", "Vorbește — bara de mai jos ar trebui să se miște.": "Beszélj — az alábbi sávnak mozognia kell.", "■ Oprește": "■ Leállítás", "apasă Filmează": "nyomd meg a Felvétel gombot", "camera sau microfonul nu pot fi deschise": "a kamera vagy a mikrofon nem nyitható meg", "Filmarea anterioară nu e salvată. O înlocuiești?": "Az előző felvétel nincs elmentve. Felülírod?", "✕ Anulează": "✕ Mégse", "filmarea nu a putut porni": "a felvétel nem indult el", "■ Oprește filmarea": "■ Felvétel leállítása", "te aud — derulez": "hallak — gördítek", "aștept să vorbești": "várom, hogy beszélj", "Filmarea nu e salvată. Închizi oricum?": "A felvétel nincs elmentve. Így is bezárod?", "vocea nu e disponibilă — folosește Automat": "a hangfelismerés nem elérhető — használd az Automata módot", "te ascult…": "hallgatlak…", "acces microfon refuzat": "a mikrofon-hozzáférés elutasítva", "microfon ales indisponibil — folosesc implicitul": "a választott mikrofon nem elérhető — az alapértelmezettet használom", "oprit": "leállítva", "derulare automată": "automatikus görgetés", "final": "vége", "pauză": "szünet", "Trage cu degetul pe ecran ca să revii • atinge un cuvânt ca să continui de acolo": "Húzd az ujjad a képernyőn a visszalépéshez • koppints egy szóra, hogy onnan folytasd"};
+  const HU_NOTES={"voiceNote": "<b>Tipp a hangvezérléshez:</b> nyomd meg az Indítás gombot, és engedélyezd a mikrofont. A szöveg követi, amit olvasol, és megáll, amikor szünetet tartasz. Ha a felismerés késik, ellenőrizd a telefonon: <b>Beállítások → Google → Hang → Nyelvek</b>, és töltsd le a <b>Magyar</b> nyelvet. A hangfelismeréshez Androidon internet kell; az Automata mód offline is működik.", "noSpeech": "⚠️ Ez a böngésző nem támogatja a hangfelismerést. Nyisd meg az alkalmazást <b>Chrome</b>-ban Androidon, vagy használd az <b>Automata</b> módot."};
+  const RO=Object.fromEntries(Object.entries(HU).map(([ro,hu])=>[hu.trim(),ro.trim()]));
+  const HUT=Object.fromEntries(Object.entries(HU).map(([ro,hu])=>[ro.trim(),hu.trim()]));
+  const RO_NOTES={};
+  const isHu=()=>$('#lang').value==='hu-HU';
+  function tr(ro){ return isHu() ? (HU[ro]||ro) : ro; }
+  function translateUI(){
+    const hu=isHu();
+    document.documentElement.lang=hu?'hu':'ro';
+    Object.keys(HU_NOTES).forEach(id=>{ const el=$('#'+id); if(!(id in RO_NOTES))RO_NOTES[id]=el.innerHTML; el.innerHTML=hu?HU_NOTES[id]:RO_NOTES[id]; });
+    const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+    for(let n=walker.nextNode(); n; n=walker.nextNode()){
+      // nu atingem textul utilizatorului si nici numele textelor salvate
+      if(n.parentElement.closest('script,#script,textarea,#voiceNote,#noSpeech,#libSel option:not([value=""])')) continue;
+      const cur=n.nodeValue.trim(); if(!cur) continue;
+      const ro=(cur in HUT)?cur:RO[cur];
+      if(ro) n.nodeValue=n.nodeValue.replace(cur, hu?HUT[ro]:ro);
+    }
+    const ph='Scrie sau lipește aici textul pe care îl vei citi…';
+    $('#text').placeholder=tr(ph);
+  }
+
   // ---------- Persistence ----------
   const LS={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}},
             set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
@@ -287,6 +352,11 @@
   $('#mir').checked = LS.get('tp_mir','0')==='1';
   $('#mirv').checked = LS.get('tp_mirv','0')==='1';
   applyMode();
+  $('#lang').value = LS.get('tp_lang','ro-RO');
+  $('#lang').addEventListener('change',e=>{ LS.set('tp_lang',e.target.value); translateUI(); updateEst(); });
+  $('#center').checked = LS.get('tp_center','0')==='1';
+  scriptEl.classList.toggle('center',$('#center').checked);
+  $('#center').addEventListener('change',e=>{ LS.set('tp_center',e.target.checked?'1':'0'); scriptEl.classList.toggle('center',e.target.checked); });
   document.documentElement.style.setProperty('--fs', $('#fs').value+'px');
 
   textEl.addEventListener('input',()=>{ LS.set('tp_text',textEl.value); updateEst(); });
@@ -311,7 +381,7 @@
   function saveLibrary(){ LS.set('tp_library',JSON.stringify(library)); }
   function renderLib(){
     if(!libSel)return;
-    libSel.innerHTML='<option value="">— alege un text salvat —</option>';
+    libSel.innerHTML='<option value="">'+tr('— alege un text salvat —')+'</option>';
     library.forEach(it=>{ const o=document.createElement('option'); o.value=it.id; o.textContent=it.name; libSel.appendChild(o); });
     libSel.value=(libCurrentId && library.some(x=>x.id===libCurrentId))?libCurrentId:'';
   }
@@ -323,15 +393,15 @@
     else { libCurrentId=''; LS.set('tp_libcur',''); }
   });
   if($('#libSave')) $('#libSave').addEventListener('click',()=>{
-    if(!textEl.value.trim()){ libFlash('Scrie un text întâi.'); return; }
+    if(!textEl.value.trim()){ libFlash(tr('Scrie un text întâi.')); return; }
     let it=library.find(x=>x.id===libCurrentId);
-    if(it){ it.text=textEl.value; saveLibrary(); libFlash('Actualizat: '+it.name); }
+    if(it){ it.text=textEl.value; saveLibrary(); libFlash(tr('Actualizat: ')+it.name); }
     else{
-      let name=(window.prompt('Nume pentru acest text:','Text '+(library.length+1))||'').trim();
+      let name=(window.prompt(tr('Nume pentru acest text:'),tr('Text ')+(library.length+1))||'').trim();
       if(!name) return;
       const id='s'+Date.now().toString(36);
       library.push({id,name,text:textEl.value}); libCurrentId=id; LS.set('tp_libcur',id);
-      saveLibrary(); renderLib(); libFlash('Salvat: '+name);
+      saveLibrary(); renderLib(); libFlash(tr('Salvat: ')+name);
     }
   });
   if($('#libNew')) $('#libNew').addEventListener('click',()=>{
@@ -340,20 +410,21 @@
   });
   if($('#libDel')) $('#libDel').addEventListener('click',()=>{
     const it=library.find(x=>x.id===(libSel?libSel.value:''));
-    if(!it){ libFlash('Alege un text salvat de șters.'); return; }
-    if(!window.confirm('Ștergi „'+it.name+'”?')) return;
+    if(!it){ libFlash(tr('Alege un text salvat de șters.')); return; }
+    if(!window.confirm(tr('Ștergi „')+it.name+'”?')) return;
     library=library.filter(x=>x.id!==it.id);
     if(libCurrentId===it.id){ libCurrentId=''; LS.set('tp_libcur',''); }
-    saveLibrary(); renderLib(); libFlash('Șters.');
+    saveLibrary(); renderLib(); libFlash(tr('Șters.'));
   });
 
   // ---------- Estimated reading time ----------
   function updateEst(){
     const el=$('#estInfo'); if(!el)return;
     const words=(textEl.value.match(/\S+/g)||[]).length;
-    el.textContent = words ? ('· '+words+' cuv · ≈ '+fmtT(Math.round(words/150*60))) : '';
+    el.textContent = words ? ('· '+words+tr(' cuv · ≈ ')+fmtT(Math.round(words/150*60))) : '';
   }
   updateEst();
+  translateUI();
 
   // ---------- Mic force (experimental) ----------
   if($('#micForce')){ $('#micForce').checked=LS.get('tp_micforce','0')==='1';
@@ -446,6 +517,32 @@
     });
   }
 
+  // ---------- Curgere lina dupa voce ----------
+  // textul curge continuu; citirea doar il grabeste sau il incetineste
+  let followTimer=null, lastHeard=0;
+  function wordTarget(){
+    const el=wordSpans[Math.min(pos,wordSpans.length-1)];
+    if(!el) return 0;
+    const inLine=el.offsetLeft/Math.max(1,scriptEl.clientWidth);   // unde e cuvantul pe rand
+    return Math.max(0, el.offsetTop + el.offsetHeight*inLine - stage.clientHeight*0.35);
+  }
+  function startFollow(){
+    stopFollow();
+    let v=0, hist=[]; lastHeard=0;
+    followTimer=setInterval(()=>{
+      const now=Date.now();
+      if(now<followPaused){ v=0; hist=[]; return; }
+      const target=wordTarget(), gap=target-stage.scrollTop;
+      hist.push([now,target]); while(hist.length>1 && now-hist[0][0]>4000) hist.shift();
+      const reading=now-lastHeard<1800;
+      const pace=reading ? Math.max(0,target-hist[0][1])/Math.max(2,(now-hist[0][0])/1000) : 0;   // px/s
+      const want=Math.max(0, pace+gap*0.7);
+      v+=(want-v)*0.06;                               // accelerare si franare treptata
+      if(v>3) glide(v*0.03);
+    },30);
+  }
+  function stopFollow(){ if(followTimer){ clearInterval(followTimer); followTimer=null; } }
+
   // ---------- Voice matching ----------
   function advance(tail){
     if(!tail.length) return 0;
@@ -466,7 +563,7 @@
     }
     if(best.score>=1 && best.end>pos){
       if(best.end-pos>5 && best.score<2) return 0;   // nu sari departe doar pe un singur cuvant
-      pos=best.end; paint(); scrollToPos();
+      pos=best.end; paint(); lastHeard=Date.now();
     }
     return best.score;
   }
@@ -487,20 +584,20 @@
       const ins=list.filter(d=>d.kind==='audioinput');
       const cur=micSel.value || LS.get('tp_mic','');
       micSel.innerHTML='';
-      const def=document.createElement('option'); def.value=''; def.textContent='Implicit (sistem)'; micSel.appendChild(def);
-      ins.forEach((d,i)=>{ const o=document.createElement('option'); o.value=d.deviceId; o.textContent=d.label||('Microfon '+(i+1)); micSel.appendChild(o); });
+      const def=document.createElement('option'); def.value=''; def.textContent=tr('Implicit (sistem)'); micSel.appendChild(def);
+      ins.forEach((d,i)=>{ const o=document.createElement('option'); o.value=d.deviceId; o.textContent=d.label||(tr('Microfon ')+(i+1)); micSel.appendChild(o); });
       micSel.value = [...micSel.options].some(o=>o.value===cur) ? cur : '';
     }catch(e){}
   }
 
   async function startMicTest(){
     stopMicTest();
-    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ if(micMsg)micMsg.textContent='Microfonul nu e disponibil in acest browser.'; return; }
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ if(micMsg)micMsg.textContent=tr('Microfonul nu e disponibil in acest browser.'); return; }
     const id=micSel?micSel.value:'';
     try{
       testStream=await navigator.mediaDevices.getUserMedia({audio: id?{deviceId:{exact:id}}:true});
     }catch(e){
-      if(micMsg)micMsg.textContent='Nu pot deschide microfonul ales. Verifica permisiunea sau alege altul.';
+      if(micMsg)micMsg.textContent=tr('Nu pot deschide microfonul ales. Verifica permisiunea sau alege altul.');
       return;
     }
     await refreshDevices();
@@ -512,7 +609,7 @@
       src.connect(an);
       const data=new Uint8Array(an.fftSize);
       if(micMeter)micMeter.classList.remove('hidden');
-      if(micMsg)micMsg.textContent='Vorbește — bara de mai jos ar trebui să se miște.';
+      if(micMsg)micMsg.textContent=tr('Vorbește — bara de mai jos ar trebui să se miște.');
       const tick=()=>{
         an.getByteTimeDomainData(data);
         let peak=0; for(let i=0;i<data.length;i++){ const v=Math.abs(data[i]-128); if(v>peak)peak=v; }
@@ -521,7 +618,7 @@
       };
       tick();
     }catch(e){}
-    if(micTestBtn)micTestBtn.textContent='■ Oprește';
+    if(micTestBtn)micTestBtn.textContent=tr('■ Oprește');
   }
   function stopMicTest(){
     cancelAnimationFrame(meterRAF);
@@ -529,7 +626,7 @@
     if(testStream){ try{testStream.getTracks().forEach(t=>t.stop());}catch(e){} testStream=null; }
     if(micBar)micBar.style.width='0%';
     if(micMeter)micMeter.classList.add('hidden');
-    if(micTestBtn)micTestBtn.textContent='🎙️ Testează';
+    if(micTestBtn)micTestBtn.textContent=tr('🎙️ Testează');
   }
   if(micTestBtn){ micTestBtn.addEventListener('click',()=>{ testStream?stopMicTest():startMicTest(); }); }
 
@@ -548,18 +645,138 @@
   }
   function releaseHeld(){ if(heldStream){ try{heldStream.getTracks().forEach(t=>t.stop());}catch(e){} heldStream=null; } }
 
+  // ---------- Filmare video ----------
+  const cam=$('#cam'), recBtn=$('#recBtn');
+  let camStream=null, recorder=null, chunks=[], countInt=null, videoFile=null, videoURL='', saved=true;
+  const camOnEl=$('#camOn'), camFacing=$('#camFacing');
+  camOnEl.checked=LS.get('tp_cam','0')==='1';
+  camFacing.value=LS.get('tp_facing','user');
+  camOnEl.addEventListener('change',()=>LS.set('tp_cam',camOnEl.checked?'1':'0'));
+  camFacing.addEventListener('change',()=>LS.set('tp_facing',camFacing.value));
+
+  async function openCamera(){
+    const video={facingMode:camFacing.value,width:{ideal:1920},height:{ideal:1080}};
+    try{
+      if(!window.MediaRecorder) throw new Error('no recorder');
+      const st=await navigator.mediaDevices.getUserMedia({video,audio:micSel&&micSel.value?{deviceId:{ideal:micSel.value}}:true});
+      if(!running || camStream){ st.getTracks().forEach(t=>t.stop()); return; }
+      camStream=st; cam.srcObject=st;
+      cam.classList.toggle('front',camFacing.value==='user');
+      cam.classList.remove('hidden'); recBtn.classList.remove('hidden'); prompter.classList.add('filming');
+      setStatus(tr('apasă Filmează'),false);
+    }catch(e){
+      setStatus(tr('camera sau microfonul nu pot fi deschise'),false);
+    }
+  }
+  function closeCamera(){
+    cancelCount(); stopRecording();
+    if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; }
+    cam.srcObject=null; cam.classList.add('hidden'); recBtn.classList.add('hidden'); prompter.classList.remove('filming');
+  }
+  function cancelCount(){
+    if(countInt){ clearInterval(countInt); countInt=null; recBtn.textContent=tr('● Filmează'); }
+    $('#count').classList.add('hidden');
+  }
+  function countdown(){
+    if(!saved && !window.confirm(tr('Filmarea anterioară nu e salvată. O înlocuiești?'))){ showSave(); return; }
+    prepareAudio(); stopActivity(); pos=0; paint(); stage.scrollTop=0; resetTimer();
+    let n=3; const c=$('#count'); c.textContent=n; c.classList.remove('hidden'); recBtn.textContent=tr('✕ Anulează');
+    countInt=setInterval(()=>{
+      if(--n>0){ c.textContent=n; return; }
+      cancelCount(); startRecording();
+    },1000);
+  }
+  function startRecording(){
+    if(!camStream)return;
+    const type=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm']
+      .find(t=>MediaRecorder.isTypeSupported(t))||'';
+    try{
+      recorder=new MediaRecorder(camStream,type?{mimeType:type,videoBitsPerSecond:8000000}:undefined);
+      chunks=[];
+      recorder.ondataavailable=e=>{ if(e.data.size)chunks.push(e.data); };
+      recorder.onstop=finishRecording;
+      recorder.start(1000);
+    }catch(e){ recorder=null; setStatus(tr('filmarea nu a putut porni'),false); return; }
+    $('#recBadge').classList.remove('hidden'); recBtn.textContent=tr('■ Oprește filmarea');
+    startActivity();
+  }
+  // In timpul filmarii recunoasterea vocala ramane surda pe Android (camera tine microfonul).
+  // Folosim acelasi sunet care intra in clip: derulam cat vorbesti, ne oprim la pauza.
+  let audioCtx=null, vadTimer=null;
+  function prepareAudio(){
+    try{ audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)(); audioCtx.resume(); }catch(e){}
+  }
+  function startVad(){
+    stopVad(); prepareAudio();
+    if(!audioCtx){ startAuto(); return; }
+    const src=audioCtx.createMediaStreamSource(camStream), an=audioCtx.createAnalyser();
+    an.fftSize=1024; src.connect(an);
+    const data=new Float32Array(an.fftSize);
+    let floor=0.01, last=0, was=null, v=0;
+    vadTimer=setInterval(()=>{
+      an.getFloatTimeDomainData(data);
+      let sum=0; for(let i=0;i<data.length;i++) sum+=data[i]*data[i];
+      const rms=Math.sqrt(sum/data.length), now=Date.now();
+      floor=Math.min(rms,floor*1.003+0.00002);           // zgomotul de fond
+      if(rms>Math.max(0.015,floor*3)) last=now;
+      const talking=now-last<600;
+      if(talking!==was){ was=talking; setStatus(talking?tr('te aud — derulez'):tr('aștept să vorbești'),talking); }
+      if(now<followPaused){ v=0; return; }
+      v+=((talking?(+$('#spd').value)/18:0)-v)*0.08;
+      if(v>0.1) glide(v);
+    },30);
+  }
+  function stopVad(){ if(vadTimer){ clearInterval(vadTimer); vadTimer=null; } }
+  function stopRecording(){
+    if(!recorder)return;
+    const r=recorder; recorder=null;
+    if(r.state!=='inactive') r.stop();
+    $('#recBadge').classList.add('hidden'); recBtn.textContent=tr('● Filmează');
+  }
+  function finishRecording(e){
+    const type=(e.target.mimeType||'video/webm').split(';')[0];
+    const ext=type.includes('mp4')?'mp4':'webm';
+    const d=new Date(), z=n=>String(n).padStart(2,'0');
+    const name='teleprompter-'+d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'-'+z(d.getHours())+z(d.getMinutes())+z(d.getSeconds())+'.'+ext;
+    videoFile=new File(chunks,name,{type}); chunks=[];
+    if(videoURL)URL.revokeObjectURL(videoURL);
+    videoURL=URL.createObjectURL(videoFile); saved=false;
+    showSave();
+  }
+  function showSave(){
+    $('#playback').src=videoURL;
+    $('#dlBtn').href=videoURL; $('#dlBtn').download=videoFile.name;
+    $('#shareBtn').classList.toggle('hidden',!(navigator.canShare&&navigator.canShare({files:[videoFile]})));
+    $('#saveBox').classList.remove('hidden');
+  }
+  recBtn.addEventListener('click',()=>{
+    if(countInt) cancelCount();
+    else if(recorder){ stopRecording(); stopActivity(); }
+    else countdown();
+  });
+  $('#dlBtn').addEventListener('click',()=>{ saved=true; });
+  $('#shareBtn').addEventListener('click',async()=>{ try{ await navigator.share({files:[videoFile]}); saved=true; }catch(e){} });
+  $('#closeSave').addEventListener('click',()=>{
+    if(!saved && !window.confirm(tr('Filmarea nu e salvată. Închizi oricum?'))) return;
+    saved=true; $('#playback').pause(); $('#saveBox').classList.add('hidden');
+  });
+  window.addEventListener('beforeunload',e=>{ if(!saved||recorder){ e.preventDefault(); e.returnValue=''; } });
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='hidden' && (recorder||countInt)){ cancelCount(); stopRecording(); stopActivity(); }
+  });
+
   // ---------- Speech recognition ----------
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   function setStatus(txt,live){ statusTxt.textContent=txt; statusEl.classList.toggle('live',!!live); }
 
   function startRec(){
-    if(!SR){ setStatus('vocea nu e disponibilă — folosește Automat',false); return; }
+    if(!SR){ setStatus(tr('vocea nu e disponibilă — folosește Automat'),false); return; }
     rec=new SR();
-    rec.lang='ro-RO';
+    rec.lang=$('#lang').value;
     rec.continuous=true;
     rec.interimResults=true;
     rec.maxAlternatives=1;
-    rec.onstart=()=>{ listening=true; setStatus('te ascult…',true); };
+    rec.onstart=()=>{ listening=true; setStatus(tr('te ascult…'),true); };
     rec.onresult=e=>{
       let chunk='';
       for(let i=e.resultIndex;i<e.results.length;i++){ chunk+=' '+e.results[i][0].transcript; }
@@ -570,32 +787,36 @@
     rec.onerror=ev=>{
       if(ev.error==='not-allowed' || ev.error==='service-not-allowed'){
         wantListen=false; listening=false;
-        setStatus('acces microfon refuzat',false);
+        setStatus(tr('acces microfon refuzat'),false);
       } else if(ev.error==='audio-capture'){
         micFallback=true; releaseHeld();            // microfonul ales nu se poate deschide cu recunoasterea -> implicit
-        setStatus('microfon ales indisponibil — folosesc implicitul',false);
+        setStatus(tr('microfon ales indisponibil — folosesc implicitul'),false);
       } else if(ev.error==='no-speech'){ /* se repornește din onend */ }
     };
     rec.onend=()=>{
       listening=false;
       if(wantListen){ try{rec.start();}catch(e){ setTimeout(()=>{try{rec.start()}catch(_){}} ,300);} }
-      else setStatus('oprit',false);
+      else if(!autoTimer && !vadTimer) setStatus(tr('oprit'),false);
     };
     try{ rec.start(); }catch(e){}
   }
   function stopRec(){ wantListen=false; if(rec){try{rec.stop()}catch(e){}} }
 
   // ---------- Auto scroll mode ----------
+  let glideY=null;
+  function glide(dy){
+    if(glideY===null || Math.abs(stage.scrollTop-glideY)>3) glideY=stage.scrollTop;   // derulat intre timp cu degetul
+    glideY=Math.min(glideY+dy, stage.scrollHeight-stage.clientHeight);
+    stage.scrollTop=glideY;
+  }
   function startAuto(){
     stopAuto();
-    setStatus('derulare automată',true);
-    let acc=0;
+    setStatus(tr('derulare automată'),true);
     autoTimer=setInterval(()=>{
       if(Date.now()<followPaused) return;  // derulezi cu degetul -> pauza
       const spd=+$('#spd').value;        // 1..100
-      acc+=spd/18;                        // px per tick
-      if(acc>=1){ stage.scrollTop+=Math.floor(acc); acc-=Math.floor(acc); }
-      if(stage.scrollTop+stage.clientHeight>=stage.scrollHeight-4){ stopAuto(); pauseTimer(); setStatus('final',false); active=false; syncToggle(); }
+      glide(spd/18);                      // px per tick
+      if(stage.scrollTop+stage.clientHeight>=stage.scrollHeight-4){ stopAuto(); pauseTimer(); setStatus(tr('final'),false); active=false; syncToggle(); }
     },30);
   }
   function stopAuto(){ if(autoTimer){clearInterval(autoTimer);autoTimer=null;} }
@@ -608,22 +829,24 @@
   // ---------- Start / stop activity ----------
   async function startActivity(){
     active=true; syncToggle(); lockScreen(); startTimer();
-    if(mode==='voice'){ await primeVoiceMic(); wantListen=true; startRec(); } else { startAuto(); }
+    if(mode==='voice' && recorder){ startVad(); }
+    else if(mode==='voice'){ await primeVoiceMic(); wantListen=true; startRec(); startFollow(); }
+    else { startAuto(); }
   }
   function stopActivity(){
-    active=false; syncToggle();
-    stopRec(); stopAuto(); releaseHeld(); pauseTimer(); setStatus('pauză',false);
+    active=false; syncToggle(); stopVad(); stopFollow();
+    stopRec(); stopAuto(); releaseHeld(); pauseTimer(); setStatus(tr('pauză'),false);
   }
   function syncToggle(){
     const t=$('#toggle');
-    t.textContent = active ? '⏸ Pauză' : '▶ Continuă';
+    t.textContent = active ? tr('⏸ Pauză') : tr('▶ Continuă');
   }
 
   // ---------- Hint on screen ----------
   function showHint(){
     let h=document.getElementById('tpHint');
     if(!h){ h=document.createElement('div'); h.id='tpHint'; h.className='hint'; prompter.appendChild(h); }
-    h.textContent='Trage cu degetul pe ecran ca să revii • atinge un cuvânt ca să continui de acolo';
+    h.textContent=tr('Trage cu degetul pe ecran ca să revii • atinge un cuvânt ca să continui de acolo');
     h.classList.remove('hide');
     clearTimeout(h._t); h._t=setTimeout(()=>h.classList.add('hide'),4500);
   }
@@ -642,13 +865,14 @@
     if(!textEl.value.trim()){ textEl.focus(); return; }
     buildScript(); applyMirror();
     editor.classList.add('hidden'); prompter.classList.remove('hidden');
-    running=true; stage.scrollTop=0; micFallback=false; stopMicTest();
+    running=true; followPaused=0; holding=dragged=false; stage.scrollTop=0; micFallback=false; stopMicTest();
     resetTimer();
     showHint();
-    startActivity();
+    if(camOnEl.checked){ active=false; syncToggle(); openCamera(); }
+    else startActivity();
   }
   function closePrompter(){
-    stopActivity(); releaseScreen();
+    running=false; closeCamera(); stopActivity(); releaseScreen();
     running=false;
     prompter.classList.add('hidden'); editor.classList.remove('hidden');
   }
@@ -660,9 +884,24 @@
   });
 
   // ---------- Derulare cu degetul: pauza la urmarire cat atingi + 4s dupa ----------
-  ['touchstart','touchmove','pointerdown','wheel'].forEach(ev=>{
-    stage.addEventListener(ev,()=>{ followPaused=Date.now()+4000; }, {passive:true});
-  });
+  let dragged=false, holding=false, anchorT=0;
+  function reanchor(){
+    if(holding || !dragged) return;
+    dragged=false;
+    const line=stage.scrollTop+stage.clientHeight*0.35;
+    const i=wordSpans.findIndex(w=>w.offsetTop+w.offsetHeight>line);
+    if(i>=0){ pos=i; paint(); }              // urmarirea continua de aici
+    followPaused=Date.now()+800;
+  }
+  function settle(){ clearTimeout(anchorT); anchorT=setTimeout(reanchor,400); }
+  stage.addEventListener('touchstart',()=>{ holding=true; followPaused=Infinity; },{passive:true});
+  ['touchend','touchcancel'].forEach(ev=>stage.addEventListener(ev,e=>{
+    if(e.touches.length) return;
+    holding=false; followPaused=Date.now()+1200; if(dragged) settle();
+  },{passive:true}));
+  stage.addEventListener('touchmove',()=>{ dragged=true; },{passive:true});
+  stage.addEventListener('wheel',()=>{ dragged=true; followPaused=Date.now()+1200; settle(); },{passive:true});
+  stage.addEventListener('scroll',()=>{ if(dragged && !holding){ followPaused=Date.now()+1200; settle(); } },{passive:true});
 
   // ---------- Buttons ----------
   $('#go').addEventListener('click',openPrompter);

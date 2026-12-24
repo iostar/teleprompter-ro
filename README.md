@@ -17,6 +17,8 @@ Fără reclame, fără cont, fără abonament. E o aplicație web (PWA): se inst
 - 🖐️ **Derulare cu degetul** — tragi oricând pe ecran ca să revii la ce s-a sărit; atingi un cuvânt și citirea continuă de acolo.
 - 📚 **Bibliotecă de texte** — salvezi, încarci și ștergi mai multe scenarii, direct pe telefon.
 - ⏱️ **Cronometru + durată țintă** — alegi, de ex., `1:00`; bara de sus devine galbenă la 80% și roșie când depășești. Vezi și timpul estimat de citire al textului.
+- 🎥 **Filmare video** — te filmezi cu camera frontală sau din spate în timp ce citești; textul nu apare în clip. În timpul filmării, la „După voce”, textul curge cât vorbești și se oprește la pauză (fără urmărire cuvânt cu cuvânt).
+- 🔤 **Text centrat** (opțional) și recunoaștere în **română sau maghiară**.
 - 🪞 **Oglindire** (pentru sticlă de teleprompter), **mărime text** reglabilă, **ecran mereu aprins**.
 - 🎧 **Selector de microfon** cu test de nivel live.
 
