@@ -4,6 +4,8 @@ Un teleprompter **gratuit pentru Android**, în limba română, care **deruleaz�
 
 **👉 Aplicația live: https://iostar.github.io/teleprompter-ro/**
 
+**📦 APK pentru Android: [descarcă teleprompter-vocal-ro.apk](https://github.com/iostar/teleprompter-ro/releases/latest/download/teleprompter-vocal-ro.apk)**
+
 > *A free, voice-driven teleprompter for Android, in Romanian. Open it in the browser, add it to your home screen, and the text follows your voice as you read.*
 
 Fără reclame, fără cont, fără abonament. E o aplicație web (PWA): se instalează ca o aplicație obișnuită și pornește și offline (modul Automat).
