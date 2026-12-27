@@ -1,5 +1,5 @@
 /* Teleprompter Vocal RO - service worker (offline shell) */
-const CACHE = 'tp-ro-v20';
+const CACHE = 'tp-ro-v21';
 const ASSETS = [
   './',
   './index.html',
