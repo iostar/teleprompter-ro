@@ -100,8 +100,8 @@
     transition:transform .15s;
   }
   #script.mirrorH{transform:scaleX(-1)}
-  #script.mirrorV{transform:scaleY(-1)}
-  #script.mirrorHV{transform:scale(-1,-1)}
+  /* rasturnarea se aplica pe fereastra vizibila, nu pe tot textul (altfel incepe de la sfarsit) */
+  #stage.flipV{transform:scaleY(-1)}
   .w{color:#64748b}
   .w.done{color:#3b4b66}
   .w.cur{color:var(--cur);text-shadow:0 0 18px rgba(255,213,74,.35)}
@@ -529,7 +529,8 @@
   }
 
   // ---------- Scroll current word to reading line ----------
-  const lineY=()=>$('#readLine').offsetTop;
+  // distanta de la inceputul ferestrei (in coordonatele textului) pana la linia de citire
+  const lineY=()=>{ const t=$('#readLine').offsetTop; return stage.classList.contains('flipV') ? stage.offsetTop+stage.clientHeight-t : t; };
   let scrollRAF=0;
   function scrollToPos(force){
     if(!force && Date.now()<followPaused) return;   // utilizatorul deruleaza manual
@@ -885,11 +886,16 @@
   // ---------- Mirror ----------
   function applyMirror(){
     const h=$('#mir').checked, v=$('#mirv').checked;
-    scriptEl.classList.remove('mirrorH','mirrorV','mirrorHV');
-    if(h&&v) scriptEl.classList.add('mirrorHV');
-    else if(h) scriptEl.classList.add('mirrorH');
-    else if(v) scriptEl.classList.add('mirrorV');
+    scriptEl.classList.toggle('mirrorH',h);
+    stage.classList.toggle('flipV',v);
+    placeLine();
   }
+  // linia de citire urmeaza textul: la rasturnare sta jos (in sticla apare sus)
+  function placeLine(){
+    const l=$('#readLine'); l.style.top='';
+    if($('#mirv').checked) l.style.top=(stage.offsetTop+stage.clientHeight-l.offsetTop)+'px';
+  }
+  new ResizeObserver(()=>{ if(stage.clientHeight) placeLine(); }).observe(stage);   // afisare, rotire, butoane in plus
 
   // ---------- Open / close prompter ----------
   function openPrompter(){
