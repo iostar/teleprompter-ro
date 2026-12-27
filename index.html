@@ -36,7 +36,7 @@
   .brand small{display:block;color:var(--muted);font-weight:500;font-size:12px}
   textarea{
     flex:1;min-height:22vh;resize:none;border-radius:14px;border:1px solid var(--line);
-    background:var(--panel);color:var(--txt);padding:14px;font-size:17px;line-height:1.55;
+    background:var(--panel);color:var(--txt);font-family:inherit;padding:14px;font-size:17px;line-height:1.55;
   }
   textarea:focus{outline:2px solid var(--accent2);border-color:transparent}
   .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -120,7 +120,7 @@
   .spacer{flex:1}
   #status{
     position:absolute;top:calc(env(safe-area-inset-top) + 8px);left:0;right:0;
-    text-align:center;font-size:12.5px;color:#7f8ba1;z-index:3;pointer-events:none;
+    text-align:center;font-size:15px;font-weight:600;color:#e8edf5;text-shadow:0 1px 4px #000,0 0 8px #000;z-index:3;pointer-events:none;
   }
   #status .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#55617a;margin-right:6px;vertical-align:middle}
   #status.live .dot{background:var(--accent);box-shadow:0 0 10px var(--accent);animation:pulse 1.3s infinite}
@@ -132,6 +132,9 @@
   .hint.hide{opacity:0}
   .set-body{display:flex;flex-direction:column;gap:12px}
   .set-body .acc{background:var(--panel2)}
+  .grp{margin:6px 0 -4px;font-size:13px;font-weight:700;color:var(--accent)}
+  .val{color:var(--txt);float:right}
+  #prompter.filming:not(.recording) #toggle{display:none}
   #script.center{text-align:center;padding-left:8vw;padding-right:8vw}
 
   /* ---------- Filmare video ---------- */
@@ -183,21 +186,35 @@
   <details class="acc" id="setBox">
     <summary>⚙️ Setări</summary>
     <div class="acc-body set-body">
+  <h2 class="grp">Text</h2>
   <div class="row">
     <div class="field">
-      <label>Mărime text</label>
+      <label>Mărime text <b class="val" id="fsVal"></b></label>
       <input id="fs" type="range" min="24" max="80" value="42">
     </div>
     <div class="field">
-      <label>Spațiu între rânduri</label>
+      <label>Spațiu între rânduri <b class="val" id="lhVal"></b></label>
       <input id="lh" type="range" min="1.1" max="2.4" step="0.1" value="1.5">
     </div>
-    <div class="field">
-      <label>Viteză (mod Automat)</label>
-      <input id="spd" type="range" min="1" max="100" value="35">
+  </div>
+  <div class="row">
+    <label class="chk field"><input type="checkbox" id="center"> Text centrat, pe o coloană mai îngustă</label>
+  </div>
+  <details class="acc">
+    <summary>🪞 Oglindire și răsturnare</summary>
+    <div class="acc-body">
+    <label class="chk"><input type="checkbox" id="mir"> Oglindire (sticlă teleprompter)</label>
+    <label class="chk" style="margin-top:10px"><input type="checkbox" id="mirv"> Răsturnat vertical</label>
+    </div>
+  </details>
+
+  <h2 class="grp">Voce</h2>
+  <div class="row">
+    <div class="seg" style="flex:1" id="mode">
+      <button data-mode="voice" class="on">🎤 După voce</button>
+      <button data-mode="auto">⏯️ Automat</button>
     </div>
   </div>
-
   <div class="row">
     <div class="field">
       <label for="lang">Limba de citire (După voce)</label>
@@ -206,16 +223,11 @@
         <option value="hu-HU">Magyar</option>
       </select>
     </div>
-    <label class="chk field"><input type="checkbox" id="center"> Text centrat, pe o coloană mai îngustă</label>
-  </div>
-
-  <div class="row">
-    <div class="seg" style="flex:1" id="mode">
-      <button data-mode="voice" class="on">🎤 După voce</button>
-      <button data-mode="auto">⏯️ Automat</button>
+    <div class="field">
+      <label>Viteză (mod Automat) <b class="val" id="spdVal"></b></label>
+      <input id="spd" type="range" min="1" max="100" value="35">
     </div>
   </div>
-
   <details class="acc">
     <summary>⏱️ Durată țintă <span id="estInfo" style="color:var(--muted);font-weight:500;font-size:12px;margin-left:4px"></span></summary>
     <div class="acc-body">
@@ -230,7 +242,6 @@
     </select>
     </div>
   </details>
-
   <details class="acc" id="micBox">
     <summary>🎙️ Microfon</summary>
     <div class="acc-body">
@@ -243,15 +254,14 @@
     <div id="micMsg" class="micmsg">Testează ca să confirmi că microfonul captează sunet.</div>
     </div>
   </details>
+  <div class="note" id="voiceNote">
+    <b>Sfat pentru voce:</b> apasă Pornește și permite accesul la microfon. Textul urmărește
+    ce citești și se oprește când faci pauză. Dacă recunoașterea întârzie, verifică în telefon:
+    <b>Setări → Google → Voce → Limbi</b> și descarcă limba în care citești: <b>Română</b> sau <b>Magyar</b> (maghiară).
+    Recunoașterea vocală pe Android are nevoie de internet; modul Automat merge și offline.
+  </div>
 
-  <details class="acc">
-    <summary>🪞 Oglindire și răsturnare</summary>
-    <div class="acc-body">
-    <label class="chk"><input type="checkbox" id="mir"> Oglindire (sticlă teleprompter)</label>
-    <label class="chk" style="margin-top:10px"><input type="checkbox" id="mirv"> Răsturnat vertical</label>
-    </div>
-  </details>
-
+  <h2 class="grp">Filmare</h2>
   <details class="acc" id="camBox">
     <summary>🎥 Filmare video</summary>
     <div class="acc-body">
@@ -263,13 +273,6 @@
     <div class="micmsg">Textul apare peste imaginea camerei, dar nu se vede în filmare. La final salvezi sau distribui clipul. În modul „După voce”, în timpul filmării textul curge cât vorbești și se oprește la pauză, cu viteza din „Viteză”.</div>
     </div>
   </details>
-
-  <div class="note" id="voiceNote">
-    <b>Sfat pentru voce:</b> apasă Pornește și permite accesul la microfon. Textul urmărește
-    ce citești și se oprește când faci pauză. Dacă recunoașterea întârzie, verifică în telefon:
-    <b>Setări → Google → Voce → Limbi</b> și descarcă limba în care citești: <b>Română</b> sau <b>Magyar</b> (maghiară).
-    Recunoașterea vocală pe Android are nevoie de internet; modul Automat merge și offline.
-  </div>
     </div>
   </details>
 
@@ -330,7 +333,7 @@
   let wakeLock=null;
 
   // ---------- Limba interfetei (romana / maghiara) ----------
-  const HU={"Spațiu între rânduri": "Sorköz", "⚙️ Setări": "⚙️ Beállítások", "derulare după vocea ta · română și maghiară": "a hangodat követő súgógép · román és magyar", "Instalează": "Telepítés", "Scrie sau lipește aici textul pe care îl vei citi…": "Írd vagy illeszd be ide a felolvasandó szöveget…", "📚 Texte salvate": "📚 Mentett szövegek", "— alege un text salvat —": "— válassz mentett szöveget —", "＋ Nou": "＋ Új", "💾 Salvează": "💾 Mentés", "🗑️ Șterge": "🗑️ Törlés", "Mărime text": "Betűméret", "Viteză (mod Automat)": "Sebesség (Automata mód)", "Limba de citire (După voce)": "Felolvasás nyelve (Hang után)", "Text centrat, pe o coloană mai îngustă": "Középre igazított, keskenyebb oszlop", "🎤 După voce": "🎤 Hang után", "⏯️ Automat": "⏯️ Automata", "⏱️ Durată țintă": "⏱️ Célidő", "Fără țintă": "Nincs célidő", "🎙️ Microfon": "🎙️ Mikrofon", "Implicit (sistem)": "Alapértelmezett (rendszer)", "🎙️ Testează": "🎙️ Teszt", "Încearcă să folosești acest microfon la recunoaștere (experimental)": "Próbálja ezt a mikrofont használni a felismeréshez (kísérleti)", "Testează ca să confirmi că microfonul captează sunet.": "Teszteld, hogy a mikrofon veszi-e a hangot.", "🪞 Oglindire și răsturnare": "🪞 Tükrözés és fordítás", "Oglindire (sticlă teleprompter)": "Tükrözés (súgógép-üveg)", "Răsturnat vertical": "Függőleges fordítás", "🎥 Filmare video": "🎥 Videófelvétel", "Filmează-mă în timp ce citesc": "Vegyen fel videóra olvasás közben", "Camera frontală": "Előlapi kamera", "Camera din spate": "Hátlapi kamera", "Textul apare peste imaginea camerei, dar nu se vede în filmare. La final salvezi sau distribui clipul. În modul „După voce”, în timpul filmării textul curge cât vorbești și se oprește la pauză, cu viteza din „Viteză”.": "A szöveg a kamera képe fölött jelenik meg, de a felvételen nem látszik. A végén elmentheted vagy megoszthatod a videót. „Hang után” módban felvétel közben a szöveg addig gördül, amíg beszélsz, szünetnél megáll, a „Sebesség” szerinti tempóban.", "▶ Pornește": "▶ Indítás", "gata": "kész", "● Filmează": "● Felvétel", "✕ Ieșire": "✕ Kilépés", "↺ Start": "↺ Elölről", "⏸ Pauză": "⏸ Szünet", "▶ Continuă": "▶ Folytatás", "⬇️ Salvează în telefon": "⬇️ Mentés a telefonra", "📤 Distribuie": "📤 Megosztás", "Închide": "Bezárás", "Scrie un text întâi.": "Előbb írj be egy szöveget.", "Actualizat: ": "Frissítve: ", "Nume pentru acest text:": "A szöveg neve:", "Text ": "Szöveg ", "Salvat: ": "Elmentve: ", "Alege un text salvat de șters.": "Válaszd ki a törlendő szöveget.", "Ștergi „": "Törlöd: „", "Șters.": "Törölve.", " cuv · ≈ ": " szó · ≈ ", "Microfon ": "Mikrofon ", "Microfonul nu e disponibil in acest browser.": "A mikrofon nem érhető el ebben a böngészőben.", "Nu pot deschide microfonul ales. Verifica permisiunea sau alege altul.": "A kiválasztott mikrofon nem nyitható meg. Ellenőrizd az engedélyt, vagy válassz másikat.", "Vorbește — bara de mai jos ar trebui să se miște.": "Beszélj — az alábbi sávnak mozognia kell.", "■ Oprește": "■ Leállítás", "apasă Filmează": "nyomd meg a Felvétel gombot", "camera sau microfonul nu pot fi deschise": "a kamera vagy a mikrofon nem nyitható meg", "Filmarea anterioară nu e salvată. O înlocuiești?": "Az előző felvétel nincs elmentve. Felülírod?", "✕ Anulează": "✕ Mégse", "filmarea nu a putut porni": "a felvétel nem indult el", "■ Oprește filmarea": "■ Felvétel leállítása", "te aud — derulez": "hallak — gördítek", "aștept să vorbești": "várom, hogy beszélj", "Filmarea nu e salvată. Închizi oricum?": "A felvétel nincs elmentve. Így is bezárod?", "vocea nu e disponibilă — folosește Automat": "a hangfelismerés nem elérhető — használd az Automata módot", "te ascult…": "hallgatlak…", "acces microfon refuzat": "a mikrofon-hozzáférés elutasítva", "microfon ales indisponibil — folosesc implicitul": "a választott mikrofon nem elérhető — az alapértelmezettet használom", "oprit": "leállítva", "derulare automată": "automatikus görgetés", "final": "vége", "pauză": "szünet", "Trage cu degetul pe ecran ca să revii • atinge un cuvânt ca să continui de acolo": "Húzd az ujjad a képernyőn a visszalépéshez • koppints egy szóra, hogy onnan folytasd"};
+  const HU={"Voce": "Hang", "Filmare": "Videó", "Text": "Szöveg", "Spațiu între rânduri": "Sorköz", "⚙️ Setări": "⚙️ Beállítások", "derulare după vocea ta · română și maghiară": "a hangodat követő súgógép · román és magyar", "Instalează": "Telepítés", "Scrie sau lipește aici textul pe care îl vei citi…": "Írd vagy illeszd be ide a felolvasandó szöveget…", "📚 Texte salvate": "📚 Mentett szövegek", "— alege un text salvat —": "— válassz mentett szöveget —", "＋ Nou": "＋ Új", "💾 Salvează": "💾 Mentés", "🗑️ Șterge": "🗑️ Törlés", "Mărime text": "Betűméret", "Viteză (mod Automat)": "Sebesség (Automata mód)", "Limba de citire (După voce)": "Felolvasás nyelve (Hang után)", "Text centrat, pe o coloană mai îngustă": "Középre igazított, keskenyebb oszlop", "🎤 După voce": "🎤 Hang után", "⏯️ Automat": "⏯️ Automata", "⏱️ Durată țintă": "⏱️ Célidő", "Fără țintă": "Nincs célidő", "🎙️ Microfon": "🎙️ Mikrofon", "Implicit (sistem)": "Alapértelmezett (rendszer)", "🎙️ Testează": "🎙️ Teszt", "Încearcă să folosești acest microfon la recunoaștere (experimental)": "Próbálja ezt a mikrofont használni a felismeréshez (kísérleti)", "Testează ca să confirmi că microfonul captează sunet.": "Teszteld, hogy a mikrofon veszi-e a hangot.", "🪞 Oglindire și răsturnare": "🪞 Tükrözés és fordítás", "Oglindire (sticlă teleprompter)": "Tükrözés (súgógép-üveg)", "Răsturnat vertical": "Függőleges fordítás", "🎥 Filmare video": "🎥 Videófelvétel", "Filmează-mă în timp ce citesc": "Vegyen fel videóra olvasás közben", "Camera frontală": "Előlapi kamera", "Camera din spate": "Hátlapi kamera", "Textul apare peste imaginea camerei, dar nu se vede în filmare. La final salvezi sau distribui clipul. În modul „După voce”, în timpul filmării textul curge cât vorbești și se oprește la pauză, cu viteza din „Viteză”.": "A szöveg a kamera képe fölött jelenik meg, de a felvételen nem látszik. A végén elmentheted vagy megoszthatod a videót. „Hang után” módban felvétel közben a szöveg addig gördül, amíg beszélsz, szünetnél megáll, a „Sebesség” szerinti tempóban.", "▶ Pornește": "▶ Indítás", "gata": "kész", "● Filmează": "● Felvétel", "✕ Ieșire": "✕ Kilépés", "↺ Start": "↺ Elölről", "⏸ Pauză": "⏸ Szünet", "▶ Continuă": "▶ Folytatás", "⬇️ Salvează în telefon": "⬇️ Mentés a telefonra", "📤 Distribuie": "📤 Megosztás", "Închide": "Bezárás", "Scrie un text întâi.": "Előbb írj be egy szöveget.", "Actualizat: ": "Frissítve: ", "Nume pentru acest text:": "A szöveg neve:", "Text ": "Szöveg ", "Salvat: ": "Elmentve: ", "Alege un text salvat de șters.": "Válaszd ki a törlendő szöveget.", "Ștergi „": "Törlöd: „", "Șters.": "Törölve.", " cuv · ≈ ": " szó · ≈ ", "Microfon ": "Mikrofon ", "Microfonul nu e disponibil in acest browser.": "A mikrofon nem érhető el ebben a böngészőben.", "Nu pot deschide microfonul ales. Verifica permisiunea sau alege altul.": "A kiválasztott mikrofon nem nyitható meg. Ellenőrizd az engedélyt, vagy válassz másikat.", "Vorbește — bara de mai jos ar trebui să se miște.": "Beszélj — az alábbi sávnak mozognia kell.", "■ Oprește": "■ Leállítás", "apasă Filmează": "nyomd meg a Felvétel gombot", "camera sau microfonul nu pot fi deschise": "a kamera vagy a mikrofon nem nyitható meg", "Filmarea anterioară nu e salvată. O înlocuiești?": "Az előző felvétel nincs elmentve. Felülírod?", "✕ Anulează": "✕ Mégse", "filmarea nu a putut porni": "a felvétel nem indult el", "■ Oprește filmarea": "■ Felvétel leállítása", "te aud — derulez": "hallak — gördítek", "aștept să vorbești": "várom, hogy beszélj", "Filmarea nu e salvată. Închizi oricum?": "A felvétel nincs elmentve. Így is bezárod?", "vocea nu e disponibilă — folosește Automat": "a hangfelismerés nem elérhető — használd az Automata módot", "te ascult…": "hallgatlak…", "acces microfon refuzat": "a mikrofon-hozzáférés elutasítva", "microfon ales indisponibil — folosesc implicitul": "a választott mikrofon nem elérhető — az alapértelmezettet használom", "oprit": "leállítva", "derulare automată": "automatikus görgetés", "final": "vége", "pauză": "szünet", "Trage cu degetul pe ecran ca să revii • atinge un cuvânt ca să continui de acolo": "Húzd az ujjad a képernyőn a visszalépéshez • koppints egy szóra, hogy onnan folytasd"};
   const HU_NOTES={"voiceNote": "<b>Tipp a hangvezérléshez:</b> nyomd meg az Indítás gombot, és engedélyezd a mikrofont. A szöveg követi, amit olvasol, és megáll, amikor szünetet tartasz. Ha a felismerés késik, ellenőrizd a telefonon: <b>Beállítások → Google → Hang → Nyelvek</b>, és töltsd le a <b>Magyar</b> nyelvet. A hangfelismeréshez Androidon internet kell; az Automata mód offline is működik.", "noSpeech": "⚠️ Ez a böngésző nem támogatja a hangfelismerést. Nyisd meg az alkalmazást <b>Chrome</b>-ban Androidon, vagy használd az <b>Automata</b> módot."};
   const RO=Object.fromEntries(Object.entries(HU).map(([ro,hu])=>[hu.trim(),ro.trim()]));
   const HUT=Object.fromEntries(Object.entries(HU).map(([ro,hu])=>[ro.trim(),hu.trim()]));
@@ -376,6 +379,9 @@
   textEl.addEventListener('input',()=>{ LS.set('tp_text',textEl.value); updateEst(); });
   $('#fs').addEventListener('input',e=>{document.documentElement.style.setProperty('--fs',e.target.value+'px');LS.set('tp_fs',e.target.value)});
   $('#spd').addEventListener('input',e=>LS.set('tp_spd',e.target.value));
+  const showVals=()=>['fs','lh','spd'].forEach(i=>$('#'+i+'Val').textContent=i==='lh'?(+$('#lh').value).toFixed(1):$('#'+i).value);
+  ['fs','lh','spd'].forEach(i=>$('#'+i).addEventListener('input',showVals));
+  showVals();
   $('#mir').addEventListener('change',e=>{LS.set('tp_mir',e.target.checked?'1':'0');applyMirror()});
   $('#mirv').addEventListener('change',e=>{LS.set('tp_mirv',e.target.checked?'1':'0');applyMirror()});
 
@@ -709,7 +715,7 @@
       recorder.onstop=finishRecording;
       recorder.start(1000);
     }catch(e){ recorder=null; setStatus(tr('filmarea nu a putut porni'),false); return; }
-    $('#recBadge').classList.remove('hidden'); recBtn.textContent=tr('■ Oprește filmarea');
+    prompter.classList.add('recording'); $('#recBadge').classList.remove('hidden'); recBtn.textContent=tr('■ Oprește filmarea');
     startActivity();
   }
   // In timpul filmarii recunoasterea vocala ramane surda pe Android (camera tine microfonul).
@@ -743,7 +749,7 @@
     if(!recorder)return;
     const r=recorder; recorder=null;
     if(r.state!=='inactive') r.stop();
-    $('#recBadge').classList.add('hidden'); recBtn.textContent=tr('● Filmează');
+    prompter.classList.remove('recording'); $('#recBadge').classList.add('hidden'); recBtn.textContent=tr('● Filmează');
   }
   function finishRecording(e){
     const type=(e.target.mimeType||'video/webm').split(';')[0];
@@ -856,6 +862,8 @@
 
   // ---------- Hint on screen ----------
   function showHint(){
+    if(LS.get('tp_hint','')==='1'){ const old=$('#tpHint'); if(old) old.classList.add('hide'); return; }
+    LS.set('tp_hint','1');
     let h=document.getElementById('tpHint');
     if(!h){ h=document.createElement('div'); h.id='tpHint'; h.className='hint'; prompter.appendChild(h); }
     h.textContent=tr('Trage cu degetul pe ecran ca să revii • atinge un cuvânt ca să continui de acolo');
@@ -924,7 +932,7 @@
   $('#fsPlus').addEventListener('click',()=>bumpFs(3));
   function bumpFs(d){
     let v=Math.max(20,Math.min(96,(+$('#fs').value)+d));
-    $('#fs').value=v; document.documentElement.style.setProperty('--fs',v+'px'); LS.set('tp_fs',v); scrollToPos();
+    $('#fs').value=v; $('#fsVal').textContent=v; document.documentElement.style.setProperty('--fs',v+'px'); LS.set('tp_fs',v); scrollToPos();
   }
 
   // ---------- Feature detection note ----------
