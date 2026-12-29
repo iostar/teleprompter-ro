@@ -150,6 +150,9 @@
   #controls button#recBtn{flex-basis:100%;background:#d93636;border-color:transparent;color:#fff;font-size:16px;font-weight:800;padding:13px}
   #recBadge{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:12px;z-index:4;background:#d93636;color:#fff;font-size:13px;font-weight:800;padding:3px 9px;border-radius:9px}
   #count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:120px;font-weight:800;color:#fff;text-shadow:0 0 30px #000;z-index:6;pointer-events:none}
+  /* audiometru: linie verticala in stanga, in afara textului; nu apare in clip */
+  #vu{position:absolute;left:calc(env(safe-area-inset-left) + 7px);top:28%;height:38%;width:6px;border-radius:3px;overflow:hidden;z-index:3;pointer-events:none;background:#ffffff33;box-shadow:0 0 6px #000}
+  #vuFill{position:absolute;inset:0;background:linear-gradient(0deg,var(--accent) 0 70%,var(--accent2) 85%);clip-path:inset(100% 0 0 0)}
   #saveBox{position:fixed;inset:0;z-index:20;background:#0b0f17f2;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:20px}
   #saveBox video{width:100%;max-height:52vh;background:#000;border-radius:12px}
   #saveBox a.start{text-align:center;text-decoration:none}
@@ -295,6 +298,7 @@
   <div id="status"><span class="dot"></span><span id="statusTxt">gata</span></div>
   <video id="cam" class="hidden" autoplay muted playsinline></video>
   <div id="recBadge" class="hidden">● REC</div>
+  <div id="vu" class="hidden" aria-hidden="true"><div id="vuFill"></div></div>
   <div id="count" class="hidden"></div>
   <div id="readLine"></div>
   <div id="repBadge" class="hidden">Fără înregistrare</div>
@@ -696,12 +700,13 @@
       cam.classList.toggle('front',camFacing.value==='user');
       cam.classList.remove('hidden'); recBtn.classList.remove('hidden'); prompter.classList.add('filming');
       setStatus(tr('apasă Filmează'),false);
+      startMeter();
     }catch(e){
       setStatus(tr('camera sau microfonul nu pot fi deschise'),false);
     }
   }
   function closeCamera(){
-    cancelCount(); stopRecording();
+    cancelCount(); stopRecording(); stopMeter();
     if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; }
     cam.srcObject=null; cam.classList.add('hidden'); recBtn.classList.add('hidden'); prompter.classList.remove('filming');
   }
@@ -757,6 +762,32 @@
       v+=((talking?(+$('#spd').value)/18:0)-v)*0.08;
       if(v>0.1) glide(v);
     },30);
+  }
+  // Audiometrul: arata cat de tare te aude microfonul, din momentul in care se deschide camera.
+  let vuTimer=null, vuSrc=null;
+  function startMeter(){
+    stopMeter(); prepareAudio();
+    if(!audioCtx) return;
+    let an;
+    try{ vuSrc=audioCtx.createMediaStreamSource(camStream); an=audioCtx.createAnalyser(); }catch(e){ return; }
+    an.fftSize=1024; vuSrc.connect(an);
+    const data=new Float32Array(an.fftSize), fill=$('#vuFill');
+    let level=0;
+    $('#vu').classList.remove('hidden');
+    vuTimer=setInterval(()=>{
+      if(audioCtx.state==='suspended') audioCtx.resume().catch(()=>{});
+      an.getFloatTimeDomainData(data);
+      let sum=0; for(let i=0;i<data.length;i++) sum+=data[i]*data[i];
+      const db=20*Math.log10(Math.sqrt(sum/data.length)+1e-8);
+      const target=Math.max(0,Math.min(1,(db+55)/45));    // -55 dB jos, -10 dB sus
+      level=target>level?target:level+(target-level)*0.2;  // urca imediat, coboara lin
+      fill.style.clipPath='inset('+((1-level)*100).toFixed(1)+'% 0 0 0)';
+    },50);
+  }
+  function stopMeter(){
+    if(vuTimer){ clearInterval(vuTimer); vuTimer=null; }
+    if(vuSrc){ vuSrc.disconnect(); vuSrc=null; }
+    $('#vu').classList.add('hidden'); $('#vuFill').style.clipPath='';
   }
   function stopVad(){ if(vadTimer){ clearInterval(vadTimer); vadTimer=null; } }
   function stopRecording(){
@@ -905,7 +936,7 @@
     running=true; followPaused=0; holding=dragged=false; stage.scrollTop=0; micFallback=false; stopMicTest();
     resetTimer();
     showHint();
-    if(camOnEl.checked){ active=false; syncToggle(); openCamera(); }
+    if(camOnEl.checked){ prepareAudio(); active=false; syncToggle(); openCamera(); }
     else startActivity();
   }
   function closePrompter(){
