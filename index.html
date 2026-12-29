@@ -11,7 +11,7 @@
 <style>
   :root{
     --bg:#0b0f17; --panel:#121826; --panel2:#0e1320; --line:#1f2a3d;
-    --txt:#e8edf5; --muted:#8a96ab; --accent:#36d399; --accent2:#2b88ff;
+    --txt:#e8edf5; --muted:#8a96ab; --accent:#e0a63e; --accent2:#2b88ff;
     --done:#4a5a74; --cur:#ffd54a;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -45,7 +45,7 @@
   .field input[type=range]{width:100%;accent-color:var(--accent)}
   .seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
   .seg button{flex:1;border:0;background:transparent;color:var(--muted);padding:10px 8px;font-size:14px;font-weight:600}
-  .seg button.on{background:var(--accent);color:#06281c}
+  .seg button.on{background:var(--accent);color:#2a1c05}
   .chk{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px}
   .chk input{width:20px;height:20px;accent-color:var(--accent)}
   .sel{flex:1;min-width:0;background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:15px}
@@ -70,7 +70,7 @@
   #editor>*{flex-shrink:0}
   #editor>textarea{flex-shrink:1}
   .start{
-    border:0;border-radius:14px;background:var(--accent);color:#06281c;
+    border:0;border-radius:14px;background:var(--accent);color:#2a1c05;
     font-size:19px;font-weight:800;padding:16px;letter-spacing:.3px;
   }
   .ghost{
@@ -115,7 +115,7 @@
     border:1px solid var(--line);background:var(--panel);color:var(--txt);
     border-radius:12px;padding:10px;font-size:13px;font-weight:600;min-width:46px;
   }
-  #controls button.primary{background:var(--accent);color:#06281c;border-color:transparent;flex:1}
+  #controls button.primary{background:var(--accent);color:#2a1c05;border-color:transparent;flex:1}
   #controls button.warn{color:#ffb4b4}
   .spacer{flex:1}
   #status{
