@@ -140,7 +140,8 @@
   #script.center{text-align:center;padding-left:8vw;padding-right:8vw}
 
   /* ---------- Filmare video ---------- */
-  #cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;background:#000}
+  /* contain: se vede tot cadrul care se salveaza, cu benzi negre unde nu se potriveste cu ecranul */
+  #cam{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;z-index:0;background:#000}
   #cam.front{transform:scaleX(-1)}
   #prompter.filming #stage{z-index:1;background:rgba(0,0,0,.45)}
   #prompter.filming .w{color:#e8edf5;text-shadow:0 2px 6px #000}
@@ -150,6 +151,9 @@
   #controls button#recBtn{flex-basis:100%;background:#d93636;border-color:transparent;color:#fff;font-size:16px;font-weight:800;padding:13px}
   #recBadge{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:12px;z-index:4;background:#d93636;color:#fff;font-size:13px;font-weight:800;padding:3px 9px;border-radius:9px}
   #count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:120px;font-weight:800;color:#fff;text-shadow:0 0 30px #000;z-index:6;pointer-events:none}
+  /* audiometru: linie verticala in stanga, in afara textului; nu apare in clip */
+  #vu{position:absolute;left:calc(env(safe-area-inset-left) + 7px);top:28%;height:38%;width:6px;border-radius:3px;overflow:hidden;z-index:3;pointer-events:none;background:#ffffff33;box-shadow:0 0 6px #000}
+  #vuFill{position:absolute;inset:0;background:linear-gradient(0deg,var(--accent) 0 70%,var(--accent2) 85%);clip-path:inset(100% 0 0 0)}
   #saveBox{position:fixed;inset:0;z-index:20;background:#0b0f17f2;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:20px}
   #saveBox video{width:100%;max-height:52vh;background:#000;border-radius:12px}
   #saveBox a.start{text-align:center;text-decoration:none}
@@ -273,6 +277,12 @@
       <option value="user">Camera frontală</option>
       <option value="environment">Camera din spate</option>
     </select>
+    <label for="camQuality" style="display:block;font-size:12px;color:var(--muted);margin:10px 0 6px">Calitatea video</label>
+    <select id="camQuality" class="sel" style="width:100%">
+      <option value="720">720p · circa 40 MB pe minut</option>
+      <option value="1080">1080p · circa 60 MB pe minut</option>
+      <option value="2160">4K · circa 150 MB pe minut, dacă telefonul permite</option>
+    </select>
     <div class="micmsg">Textul apare peste imaginea camerei, dar nu se vede în filmare. La final salvezi clipul în telefon. În modul „După voce”, în timpul filmării textul curge cât vorbești și se oprește la pauză, cu viteza din „Viteză”.</div>
     </div>
   </details>
@@ -295,6 +305,7 @@
   <div id="status"><span class="dot"></span><span id="statusTxt">gata</span></div>
   <video id="cam" class="hidden" autoplay muted playsinline></video>
   <div id="recBadge" class="hidden">● REC</div>
+  <div id="vu" class="hidden" aria-hidden="true"><div id="vuFill"></div></div>
   <div id="count" class="hidden"></div>
   <div id="readLine"></div>
   <div id="repBadge" class="hidden">Fără înregistrare</div>
@@ -337,7 +348,7 @@
   let wakeLock=null;
 
   // ---------- Limba interfetei (romana / maghiara) ----------
-  const HU={"Fără înregistrare": "Nincs felvétel", "🎥 Cu filmare: după Pornește, apasă Filmează.": "🎥 Videófelvétellel: az Indítás után nyomd meg a Felvétel gombot.", "Aplicația nu înregistrează. Filmează cu altă cameră sau bifează „Filmează-mă”.": "Az alkalmazás nem rögzít. Filmezz másik kamerával, vagy jelöld be a videófelvételt.", "🔒 Textele rămân doar pe acest telefon, în memoria browserului. Nu le salvăm pe site. Dacă ștergi datele de navigare sau ale aplicației, se pierd, așa că păstrează o copie a textelor importante.": "🔒 A szövegek csak ezen a telefonon maradnak, a böngésző tárhelyén. Az oldalon nem mentjük őket. Ha törlöd a böngészési vagy az alkalmazás adatait, elvesznek, ezért a fontos szövegekről tarts másolatot.", "Voce": "Hang", "Filmare": "Videó", "Text": "Szöveg", "Spațiu între rânduri": "Sorköz", "⚙️ Setări": "⚙️ Beállítások", "derulare după vocea ta · română și maghiară": "a hangodat követő súgógép · román és magyar", "Instalează": "Telepítés", "Scrie sau lipește aici textul pe care îl vei citi…": "Írd vagy illeszd be ide a felolvasandó szöveget…", "📚 Texte salvate": "📚 Mentett szövegek", "— alege un text salvat —": "— válassz mentett szöveget —", "＋ Nou": "＋ Új", "💾 Salvează": "💾 Mentés", "🗑️ Șterge": "🗑️ Törlés", "Mărime text": "Betűméret", "Viteză (mod Automat)": "Sebesség (Automata mód)", "Limba de citire (După voce)": "Felolvasás nyelve (Hang után)", "Text centrat, pe o coloană mai îngustă": "Középre igazított, keskenyebb oszlop", "🎤 După voce": "🎤 Hang után", "⏯️ Automat": "⏯️ Automata", "⏱️ Durată țintă": "⏱️ Célidő", "Fără țintă": "Nincs célidő", "🎙️ Microfon": "🎙️ Mikrofon", "Implicit (sistem)": "Alapértelmezett (rendszer)", "🎙️ Testează": "🎙️ Teszt", "Încearcă să folosești acest microfon la recunoaștere (experimental)": "Próbálja ezt a mikrofont használni a felismeréshez (kísérleti)", "Testează ca să confirmi că microfonul captează sunet.": "Teszteld, hogy a mikrofon veszi-e a hangot.", "🪞 Oglindire și răsturnare": "🪞 Tükrözés és fordítás", "Oglindire (sticlă teleprompter)": "Tükrözés (súgógép-üveg)", "Răsturnat vertical": "Függőleges fordítás", "🎥 Filmare video": "🎥 Videófelvétel", "Filmează-mă în timp ce citesc": "Vegyen fel videóra olvasás közben", "Camera frontală": "Előlapi kamera", "Camera din spate": "Hátlapi kamera", "Textul apare peste imaginea camerei, dar nu se vede în filmare. La final salvezi clipul în telefon. În modul „După voce”, în timpul filmării textul curge cât vorbești și se oprește la pauză, cu viteza din „Viteză”.": "A szöveg a kamera képe fölött jelenik meg, de a felvételen nem látszik. A végén elmentheted a videót a telefonra. „Hang után” módban felvétel közben a szöveg addig gördül, amíg beszélsz, szünetnél megáll, a „Sebesség” szerinti tempóban.", "▶ Pornește": "▶ Indítás", "gata": "kész", "● Filmează": "● Felvétel", "✕ Ieșire": "✕ Kilépés", "↺ Start": "↺ Elölről", "⏸ Pauză": "⏸ Szünet", "▶ Continuă": "▶ Folytatás", "⬇️ Salvează în telefon": "⬇️ Mentés a telefonra", "Închide": "Bezárás", "Scrie un text întâi.": "Előbb írj be egy szöveget.", "Actualizat: ": "Frissítve: ", "Nume pentru acest text:": "A szöveg neve:", "Text ": "Szöveg ", "Salvat: ": "Elmentve: ", "Alege un text salvat de șters.": "Válaszd ki a törlendő szöveget.", "Ștergi „": "Törlöd: „", "Șters.": "Törölve.", " cuv · ≈ ": " szó · ≈ ", "Microfon ": "Mikrofon ", "Microfonul nu e disponibil in acest browser.": "A mikrofon nem érhető el ebben a böngészőben.", "Nu pot deschide microfonul ales. Verifica permisiunea sau alege altul.": "A kiválasztott mikrofon nem nyitható meg. Ellenőrizd az engedélyt, vagy válassz másikat.", "Vorbește — bara de mai jos ar trebui să se miște.": "Beszélj — az alábbi sávnak mozognia kell.", "■ Oprește": "■ Leállítás", "apasă Filmează": "nyomd meg a Felvétel gombot", "camera sau microfonul nu pot fi deschise": "a kamera vagy a mikrofon nem nyitható meg", "Filmarea anterioară nu e salvată. O înlocuiești?": "Az előző felvétel nincs elmentve. Felülírod?", "✕ Anulează": "✕ Mégse", "filmarea nu a putut porni": "a felvétel nem indult el", "■ Oprește filmarea": "■ Felvétel leállítása", "te aud — derulez": "hallak — gördítek", "aștept să vorbești": "várom, hogy beszélj", "Filmarea nu e salvată. Închizi oricum?": "A felvétel nincs elmentve. Így is bezárod?", "vocea nu e disponibilă — folosește Automat": "a hangfelismerés nem elérhető — használd az Automata módot", "te ascult…": "hallgatlak…", "acces microfon refuzat": "a mikrofon-hozzáférés elutasítva", "microfon ales indisponibil — folosesc implicitul": "a választott mikrofon nem elérhető — az alapértelmezettet használom", "oprit": "leállítva", "derulare automată": "automatikus görgetés", "final": "vége", "pauză": "szünet", "Trage cu degetul pe ecran ca să revii • atinge un cuvânt ca să continui de acolo": "Húzd az ujjad a képernyőn a visszalépéshez • koppints egy szóra, hogy onnan folytasd"};
+  const HU={"Calitatea video": "Videó minősége", "720p · circa 40 MB pe minut": "720p · kb. 40 MB percenként", "1080p · circa 60 MB pe minut": "1080p · kb. 60 MB percenként", "4K · circa 150 MB pe minut, dacă telefonul permite": "4K · kb. 150 MB percenként, ha a telefon támogatja", "Fără înregistrare": "Nincs felvétel", "🎥 Cu filmare: după Pornește, apasă Filmează.": "🎥 Videófelvétellel: az Indítás után nyomd meg a Felvétel gombot.", "Aplicația nu înregistrează. Filmează cu altă cameră sau bifează „Filmează-mă”.": "Az alkalmazás nem rögzít. Filmezz másik kamerával, vagy jelöld be a videófelvételt.", "🔒 Textele rămân doar pe acest telefon, în memoria browserului. Nu le salvăm pe site. Dacă ștergi datele de navigare sau ale aplicației, se pierd, așa că păstrează o copie a textelor importante.": "🔒 A szövegek csak ezen a telefonon maradnak, a böngésző tárhelyén. Az oldalon nem mentjük őket. Ha törlöd a böngészési vagy az alkalmazás adatait, elvesznek, ezért a fontos szövegekről tarts másolatot.", "Voce": "Hang", "Filmare": "Videó", "Text": "Szöveg", "Spațiu între rânduri": "Sorköz", "⚙️ Setări": "⚙️ Beállítások", "derulare după vocea ta · română și maghiară": "a hangodat követő súgógép · román és magyar", "Instalează": "Telepítés", "Scrie sau lipește aici textul pe care îl vei citi…": "Írd vagy illeszd be ide a felolvasandó szöveget…", "📚 Texte salvate": "📚 Mentett szövegek", "— alege un text salvat —": "— válassz mentett szöveget —", "＋ Nou": "＋ Új", "💾 Salvează": "💾 Mentés", "🗑️ Șterge": "🗑️ Törlés", "Mărime text": "Betűméret", "Viteză (mod Automat)": "Sebesség (Automata mód)", "Limba de citire (După voce)": "Felolvasás nyelve (Hang után)", "Text centrat, pe o coloană mai îngustă": "Középre igazított, keskenyebb oszlop", "🎤 După voce": "🎤 Hang után", "⏯️ Automat": "⏯️ Automata", "⏱️ Durată țintă": "⏱️ Célidő", "Fără țintă": "Nincs célidő", "🎙️ Microfon": "🎙️ Mikrofon", "Implicit (sistem)": "Alapértelmezett (rendszer)", "🎙️ Testează": "🎙️ Teszt", "Încearcă să folosești acest microfon la recunoaștere (experimental)": "Próbálja ezt a mikrofont használni a felismeréshez (kísérleti)", "Testează ca să confirmi că microfonul captează sunet.": "Teszteld, hogy a mikrofon veszi-e a hangot.", "🪞 Oglindire și răsturnare": "🪞 Tükrözés és fordítás", "Oglindire (sticlă teleprompter)": "Tükrözés (súgógép-üveg)", "Răsturnat vertical": "Függőleges fordítás", "🎥 Filmare video": "🎥 Videófelvétel", "Filmează-mă în timp ce citesc": "Vegyen fel videóra olvasás közben", "Camera frontală": "Előlapi kamera", "Camera din spate": "Hátlapi kamera", "Textul apare peste imaginea camerei, dar nu se vede în filmare. La final salvezi clipul în telefon. În modul „După voce”, în timpul filmării textul curge cât vorbești și se oprește la pauză, cu viteza din „Viteză”.": "A szöveg a kamera képe fölött jelenik meg, de a felvételen nem látszik. A végén elmentheted a videót a telefonra. „Hang után” módban felvétel közben a szöveg addig gördül, amíg beszélsz, szünetnél megáll, a „Sebesség” szerinti tempóban.", "▶ Pornește": "▶ Indítás", "gata": "kész", "● Filmează": "● Felvétel", "✕ Ieșire": "✕ Kilépés", "↺ Start": "↺ Elölről", "⏸ Pauză": "⏸ Szünet", "▶ Continuă": "▶ Folytatás", "⬇️ Salvează în telefon": "⬇️ Mentés a telefonra", "Închide": "Bezárás", "Scrie un text întâi.": "Előbb írj be egy szöveget.", "Actualizat: ": "Frissítve: ", "Nume pentru acest text:": "A szöveg neve:", "Text ": "Szöveg ", "Salvat: ": "Elmentve: ", "Alege un text salvat de șters.": "Válaszd ki a törlendő szöveget.", "Ștergi „": "Törlöd: „", "Șters.": "Törölve.", " cuv · ≈ ": " szó · ≈ ", "Microfon ": "Mikrofon ", "Microfonul nu e disponibil in acest browser.": "A mikrofon nem érhető el ebben a böngészőben.", "Nu pot deschide microfonul ales. Verifica permisiunea sau alege altul.": "A kiválasztott mikrofon nem nyitható meg. Ellenőrizd az engedélyt, vagy válassz másikat.", "Vorbește — bara de mai jos ar trebui să se miște.": "Beszélj — az alábbi sávnak mozognia kell.", "■ Oprește": "■ Leállítás", "apasă Filmează": "nyomd meg a Felvétel gombot", "camera sau microfonul nu pot fi deschise": "a kamera vagy a mikrofon nem nyitható meg", "Filmarea anterioară nu e salvată. O înlocuiești?": "Az előző felvétel nincs elmentve. Felülírod?", "✕ Anulează": "✕ Mégse", "filmarea nu a putut porni": "a felvétel nem indult el", "■ Oprește filmarea": "■ Felvétel leállítása", "te aud — derulez": "hallak — gördítek", "aștept să vorbești": "várom, hogy beszélj", "Filmarea nu e salvată. Închizi oricum?": "A felvétel nincs elmentve. Így is bezárod?", "vocea nu e disponibilă — folosește Automat": "a hangfelismerés nem elérhető — használd az Automata módot", "te ascult…": "hallgatlak…", "acces microfon refuzat": "a mikrofon-hozzáférés elutasítva", "microfon ales indisponibil — folosesc implicitul": "a választott mikrofon nem elérhető — az alapértelmezettet használom", "oprit": "leállítva", "derulare automată": "automatikus görgetés", "final": "vége", "pauză": "szünet", "Trage cu degetul pe ecran ca să revii • atinge un cuvânt ca să continui de acolo": "Húzd az ujjad a képernyőn a visszalépéshez • koppints egy szóra, hogy onnan folytasd"};
   const HU_NOTES={"voiceNote": "<b>Tipp a hangvezérléshez:</b> nyomd meg az Indítás gombot, és engedélyezd a mikrofont. A szöveg követi, amit olvasol, és megáll, amikor szünetet tartasz. Ha a felismerés késik, ellenőrizd a telefonon: <b>Beállítások → Google → Hang → Nyelvek</b>, és töltsd le a <b>Magyar</b> nyelvet. A hangfelismeréshez Androidon internet kell; az Automata mód offline is működik.", "noSpeech": "⚠️ Ez a böngésző nem támogatja a hangfelismerést. Nyisd meg az alkalmazást <b>Chrome</b>-ban Androidon, vagy használd az <b>Automata</b> módot."};
   const RO=Object.fromEntries(Object.entries(HU).map(([ro,hu])=>[hu.trim(),ro.trim()]));
   const HUT=Object.fromEntries(Object.entries(HU).map(([ro,hu])=>[ro.trim(),hu.trim()]));
@@ -686,8 +697,14 @@
   $('#go').addEventListener('click',showMode);
   camFacing.addEventListener('change',()=>LS.set('tp_facing',camFacing.value));
 
+  // latime, inaltime, bitrate
+  const QUALITY={'720':[1280,720,5000000],'1080':[1920,1080,8000000],'2160':[3840,2160,20000000]};
+  const camQuality=$('#camQuality');
+  camQuality.value=LS.get('tp_quality','1080'); if(!QUALITY[camQuality.value]) camQuality.value='1080';
+  camQuality.addEventListener('change',()=>LS.set('tp_quality',camQuality.value));
+
   async function openCamera(){
-    const video={facingMode:camFacing.value,width:{ideal:1920},height:{ideal:1080}};
+    const video={facingMode:camFacing.value,width:{ideal:QUALITY[camQuality.value][0]},height:{ideal:QUALITY[camQuality.value][1]}};
     try{
       if(!window.MediaRecorder) throw new Error('no recorder');
       const st=await navigator.mediaDevices.getUserMedia({video,audio:micSel&&micSel.value?{deviceId:{ideal:micSel.value}}:true});
@@ -695,13 +712,16 @@
       camStream=st; cam.srcObject=st;
       cam.classList.toggle('front',camFacing.value==='user');
       cam.classList.remove('hidden'); recBtn.classList.remove('hidden'); prompter.classList.add('filming');
-      setStatus(tr('apasă Filmează'),false);
+      // aratam rezolutia primita de la telefon, care poate fi mai mica decat cea ceruta
+      const got=st.getVideoTracks()[0].getSettings(), side=Math.min(got.width||0,got.height||0);
+      setStatus(tr('apasă Filmează')+(side?' · '+(side>=2160?'4K':side+'p'):''),false);
+      startMeter();
     }catch(e){
       setStatus(tr('camera sau microfonul nu pot fi deschise'),false);
     }
   }
   function closeCamera(){
-    cancelCount(); stopRecording();
+    cancelCount(); stopRecording(); stopMeter();
     if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; }
     cam.srcObject=null; cam.classList.add('hidden'); recBtn.classList.add('hidden'); prompter.classList.remove('filming');
   }
@@ -723,7 +743,7 @@
     const type=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm']
       .find(t=>MediaRecorder.isTypeSupported(t))||'';
     try{
-      recorder=new MediaRecorder(camStream,type?{mimeType:type,videoBitsPerSecond:8000000}:undefined);
+      recorder=new MediaRecorder(camStream,type?{mimeType:type,videoBitsPerSecond:QUALITY[camQuality.value][2]}:undefined);
       chunks=[];
       recorder.ondataavailable=e=>{ if(e.data.size)chunks.push(e.data); };
       recorder.onstop=finishRecording;
@@ -757,6 +777,32 @@
       v+=((talking?(+$('#spd').value)/18:0)-v)*0.08;
       if(v>0.1) glide(v);
     },30);
+  }
+  // Audiometrul: arata cat de tare te aude microfonul, din momentul in care se deschide camera.
+  let vuTimer=null, vuSrc=null;
+  function startMeter(){
+    stopMeter(); prepareAudio();
+    if(!audioCtx) return;
+    let an;
+    try{ vuSrc=audioCtx.createMediaStreamSource(camStream); an=audioCtx.createAnalyser(); }catch(e){ return; }
+    an.fftSize=1024; vuSrc.connect(an);
+    const data=new Float32Array(an.fftSize), fill=$('#vuFill');
+    let level=0;
+    $('#vu').classList.remove('hidden');
+    vuTimer=setInterval(()=>{
+      if(audioCtx.state==='suspended') audioCtx.resume().catch(()=>{});
+      an.getFloatTimeDomainData(data);
+      let sum=0; for(let i=0;i<data.length;i++) sum+=data[i]*data[i];
+      const db=20*Math.log10(Math.sqrt(sum/data.length)+1e-8);
+      const target=Math.max(0,Math.min(1,(db+55)/45));    // -55 dB jos, -10 dB sus
+      level=target>level?target:level+(target-level)*0.2;  // urca imediat, coboara lin
+      fill.style.clipPath='inset('+((1-level)*100).toFixed(1)+'% 0 0 0)';
+    },50);
+  }
+  function stopMeter(){
+    if(vuTimer){ clearInterval(vuTimer); vuTimer=null; }
+    if(vuSrc){ vuSrc.disconnect(); vuSrc=null; }
+    $('#vu').classList.add('hidden'); $('#vuFill').style.clipPath='';
   }
   function stopVad(){ if(vadTimer){ clearInterval(vadTimer); vadTimer=null; } }
   function stopRecording(){
@@ -895,7 +941,8 @@
     const l=$('#readLine'); l.style.top='';
     if($('#mirv').checked) l.style.top=(stage.offsetTop+stage.clientHeight-l.offsetTop)+'px';
   }
-  new ResizeObserver(()=>{ if(stage.clientHeight) placeLine(); }).observe(stage);   // afisare, rotire, butoane in plus
+  // camera ocupa doar zona de deasupra butoanelor, ca sa nu acopere partea de jos a cadrului
+  new ResizeObserver(()=>{ if(stage.clientHeight){ placeLine(); $('#cam').style.height=$('#controls').offsetTop+'px'; } }).observe(stage);   // afisare, rotire, butoane in plus
 
   // ---------- Open / close prompter ----------
   function openPrompter(){
@@ -905,7 +952,7 @@
     running=true; followPaused=0; holding=dragged=false; stage.scrollTop=0; micFallback=false; stopMicTest();
     resetTimer();
     showHint();
-    if(camOnEl.checked){ active=false; syncToggle(); openCamera(); }
+    if(camOnEl.checked){ prepareAudio(); active=false; syncToggle(); openCamera(); }
     else startActivity();
   }
   function closePrompter(){
